@@ -1,4 +1,5 @@
 import { EASE } from "../../draw/anim";
+import { PICTURE_FADE_MS } from "./galleryTiming";
 
 /** The height a picture stands at: a held one takes the ceiling the screen gives, a measured one
  *  fills the width and stops there. 0 leaves the decision to the layout. */
@@ -27,8 +28,33 @@ export function heightStyle(box: {
   return "auto";
 }
 
-/** The transition a picture carries. A held one has no height to move to, so the fade is timed alone. */
-export function moveStyle(motion: { held: boolean; eased: boolean }): string {
-  if (motion.held) return "opacity 300ms";
-  return motion.eased ? `height 220ms ${EASE}, opacity 300ms` : "none";
+/** The transition a picture carries, as numbers the calling code can reason about. `heightMs` of
+ *  zero leaves the height with the finger or with the box it already stands at. */
+export type MoveStyle = {
+  heightMs: number;
+  opacityMs: number;
+  easing?: string;
+};
+
+export function moveStyle(motion: {
+  still: boolean;
+  eased: boolean;
+}): MoveStyle {
+  if (motion.still) return { heightMs: 0, opacityMs: PICTURE_FADE_MS };
+  // The height and the arriving layer start together and stop together. A strip pick is one move
+  // of one square: two clocks ending apart read as the box settling a second time.
+  if (motion.eased)
+    return {
+      heightMs: PICTURE_FADE_MS,
+      opacityMs: PICTURE_FADE_MS,
+      easing: EASE,
+    };
+  return { heightMs: 0, opacityMs: 0 };
+}
+
+/** The one place the numbers become CSS. */
+export function moveCss(style: MoveStyle): string {
+  if (style.heightMs === 0)
+    return style.opacityMs ? `opacity ${style.opacityMs}ms` : "none";
+  return `height ${style.heightMs}ms ${style.easing ?? EASE}, opacity ${style.opacityMs}ms`;
 }

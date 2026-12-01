@@ -1,7 +1,7 @@
 // src/stores/xReachStore.ts - whether this network can carry pictures from X. A sheet asks for many
 // at once, so the answer is kept once per sheet, and the visit remembers it: the next detail sheet
 // does not wait all over again.
-import { createSignal, untrack } from "solid-js";
+import { createSignal, onCleanup, untrack } from "solid-js";
 import { isTwimg } from "../data/image";
 
 /** How a picture from X stopped arriving. */
@@ -36,6 +36,13 @@ export interface XGallery {
   blocked(url: string): XStopped | undefined;
   /** The sheet is going away. */
   dispose(): void;
+}
+
+/** The sheet's X answer, tied to the life of the component that owns it. */
+export function useXGallery(): XGallery {
+  const gallery = createXGallery();
+  onCleanup(() => gallery.dispose());
+  return gallery;
 }
 
 export function createXGallery(): XGallery {

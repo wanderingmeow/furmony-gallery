@@ -113,6 +113,7 @@ export const ja: Dict = {
     notFound: "その子は見つかりません",
     goOfficial: "公式サイトへ",
     playDebut: "登場動画を再生",
+    selectDebut: "登場動画を選択",
     openPicture: "この画像を開く",
   },
 

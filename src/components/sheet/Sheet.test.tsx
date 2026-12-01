@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal, Show, type JSX } from "solid-js";
 import { Portal, render } from "solid-js/web";
 import { Sheet } from "./Sheet";
+import { reduceMotion } from "../../testSetup";
 import { useSheetFooter } from "../ui/boxes";
 
 let disposeApp: () => void;
@@ -263,19 +264,6 @@ describe("the panel on a landscape screen", () => {
   });
 });
 
-// The switch is read where each animation starts, so the stub outlives the mount.
-const realMatchMedia = window.matchMedia;
-function reduceMotion(on: boolean): void {
-  window.matchMedia = ((q: string) => ({
-    matches: on && q.includes("reduced-motion"),
-    media: q,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
-}
-
 const scroller = () => document.querySelector("[data-sheet-scroll]")!;
 function drag(type: string, y: number): void {
   const event = new Event(type, { bubbles: true, cancelable: true });
@@ -288,7 +276,6 @@ function drag(type: string, y: number): void {
 describe("the phone sheet under reduce motion", () => {
   afterEach(() => {
     vi.useRealTimers();
-    window.matchMedia = realMatchMedia;
   });
 
   it("fades in place instead of sliding up", () => {

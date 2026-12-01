@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISMISS_FLING,
+  FLING_SPEED,
   DISMISS_TRAVEL,
   FLING_WINDOW_MS,
   flingVelocity,
@@ -9,12 +9,15 @@ import {
 } from "./fling";
 
 const steady = (pxPerMs: number, count = 8): Sample[] =>
-  Array.from({ length: count }, (_, i) => ({ t: i * 20, y: i * 20 * pxPerMs }));
+  Array.from({ length: count }, (_, i) => ({
+    t: i * 20,
+    pos: i * 20 * pxPerMs,
+  }));
 
 describe("flingVelocity", () => {
   it("is zero without enough history to measure", () => {
     expect(flingVelocity([], 1000)).toBe(0);
-    expect(flingVelocity([{ t: 1000, y: 40 }], 1000)).toBe(0);
+    expect(flingVelocity([{ t: 1000, pos: 40 }], 1000)).toBe(0);
   });
 
   it("reads a steady downward drag", () => {
@@ -32,8 +35,8 @@ describe("flingVelocity", () => {
     expect(
       flingVelocity(
         [
-          { t: 0, y: 0 },
-          { t: 500, y: 10 },
+          { t: 0, pos: 0 },
+          { t: 500, pos: 10 },
         ],
         500,
       ),
@@ -44,10 +47,10 @@ describe("flingVelocity", () => {
   // measuring only the tail.
   it("measures the flick after a rest", () => {
     const s: Sample[] = [
-      { t: 0, y: 0 },
-      { t: 500, y: 0 },
-      { t: 560, y: 60 },
-      { t: 600, y: 120 },
+      { t: 0, pos: 0 },
+      { t: 500, pos: 0 },
+      { t: 560, pos: 60 },
+      { t: 600, pos: 120 },
     ];
     expect(flingVelocity(s, 600)).toBeCloseTo(1.2, 6);
   });
@@ -68,11 +71,11 @@ describe("shouldDismiss", () => {
   });
 
   it("closes on a fast flick even without distance", () => {
-    expect(shouldDismiss(0, DISMISS_FLING + 0.01)).toBe(true);
+    expect(shouldDismiss(0, FLING_SPEED + 0.01)).toBe(true);
   });
 
   it("keeps the sheet open when neither reaches its threshold", () => {
-    expect(shouldDismiss(DISMISS_TRAVEL, DISMISS_FLING)).toBe(false);
+    expect(shouldDismiss(DISMISS_TRAVEL, FLING_SPEED)).toBe(false);
     expect(shouldDismiss(0.1, 0.05)).toBe(false);
   });
 });

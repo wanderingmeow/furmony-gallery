@@ -1,12 +1,13 @@
-import type { JSX } from "solid-js";
+import type { Accessor, JSX } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
-
-/** The pace a layer over the picture arrives and leaves at. */
-export const PICTURE_FADE_MS = 200;
-
-/** How long the dim takes to arrive. A picture already in memory answers inside a frame, so the dim
- *  is never in the way, and the spinner waits behind it. */
-export const DIM_MS = 160;
+import { DIM_MS, PICTURE_FADE_MS } from "./galleryTiming";
 
 /** What a layer does with a tap while it is up. */
 export type LayerTap =
@@ -72,5 +73,55 @@ export function PictureLayer(props: {
     >
       {props.children}
     </Dynamic>
+  );
+}
+
+/**
+ * The wait over a picture: a dim, and a spinner that comes in behind it. The spinner waits the dim
+ * out, so a picture that arrives while the dim is still on its way never puts two things on screen
+ * for a frame.
+ */
+export function WaitingLayer(props: {
+  /** The picture is on its way. */
+  up: Accessor<boolean>;
+  /** How long the dim takes to arrive, and how long the spinner waits for it. */
+  ms?: number;
+  /** How long the dim leaves at, where the caller leaves it at the pace of the picture that
+   *  replaces it. */
+  leaveMs?: number;
+  /** The surface the dim is drawn on. */
+  class?: string;
+  /** The spinner's own box, where the wait is drawn over a bigger surface than a picture box. */
+  size?: string;
+}): JSX.Element {
+  const up = createMemo(() => props.up());
+  const ms = () => props.ms ?? DIM_MS;
+  const [late, setLate] = createSignal(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(
+    on(up, (waiting) => {
+      if (timer !== undefined) clearTimeout(timer);
+      setLate(false);
+      if (!waiting) return;
+      timer = setTimeout(() => setLate(true), ms());
+    }),
+  );
+  onCleanup(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+  return (
+    <PictureLayer
+      up={up()}
+      ms={up() ? ms() : (props.leaveMs ?? PICTURE_FADE_MS)}
+      class={`no-pick flex items-center justify-center ${
+        props.class ?? "bg-white/60 dark:bg-black/40"
+      }`}
+      hidden
+    >
+      <div
+        class={`spinner ease-out transition-opacity ${props.size ?? "w-6 h-6"}`}
+        style={{ opacity: late() ? 1 : 0, "transition-duration": `${ms()}ms` }}
+      />
+    </PictureLayer>
   );
 }

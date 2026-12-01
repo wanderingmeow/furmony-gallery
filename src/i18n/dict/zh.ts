@@ -98,6 +98,7 @@ export const zh = {
     goOfficial: "前往官网",
     /** The clip of the suit's debut, which the studio posts on its own account. */
     playDebut: "播放出场视频",
+    selectDebut: "选择出场视频",
     openPicture: "打开这张图",
   },
 

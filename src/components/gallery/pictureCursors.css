@@ -1,0 +1,124 @@
+/* The cursors over a picture: the middle says what a click there does, and the outer quarter on each
+   side turns the page. A band that cannot turn keeps its place and loses `turns`: a browser holds the
+   cursor of the element under the pointer until the pointer moves, so a band that left with the
+   pointer still on it would leave its chevron on screen.
+
+   `Gallery.tsx` and `FullScreenZoom.tsx` both draw the bands. The gallery's middle opens the picture
+   and the viewer's middle closes it, so each names its own platform cursor. No platform draws one
+   for the previous or next picture, so the chevron is ours: the page's own ink over a halo of the
+   opposite ink, and the hand behind it. */
+:root {
+  --chevron-prev-on-dark:
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M19.5 8.5 11.5 16l8 7.5%22 fill=%22none%22 stroke=%22rgba(0,0,0,0.36)%22 stroke-width=%226.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M19.5 8.5 11.5 16l8 7.5%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")
+      16 16,
+    pointer;
+  --chevron-next-on-dark:
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M12.5 8.5 20.5 16l-8 7.5%22 fill=%22none%22 stroke=%22rgba(0,0,0,0.36)%22 stroke-width=%226.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M12.5 8.5 20.5 16l-8 7.5%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")
+      16 16,
+    pointer;
+  --chevron-prev:
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M19.5 8.5 11.5 16l8 7.5%22 fill=%22none%22 stroke=%22rgba(255,255,255,0.85)%22 stroke-width=%226.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M19.5 8.5 11.5 16l8 7.5%22 fill=%22none%22 stroke=%22%23111111%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")
+      16 16,
+    pointer;
+  --chevron-next:
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M12.5 8.5 20.5 16l-8 7.5%22 fill=%22none%22 stroke=%22rgba(255,255,255,0.85)%22 stroke-width=%226.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M12.5 8.5 20.5 16l-8 7.5%22 fill=%22none%22 stroke=%22%23111111%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")
+      16 16,
+    pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chevron-prev: var(--chevron-prev-on-dark);
+    --chevron-next: var(--chevron-next-on-dark);
+  }
+}
+
+/* The viewer stands on black in either theme, so its chevrons are always the pair for a dark
+   backdrop. */
+.zoom-box {
+  --chevron-prev: var(--chevron-prev-on-dark);
+  --chevron-next: var(--chevron-next-on-dark);
+}
+
+.pic-edge {
+  position: absolute;
+  inset-block: 0;
+  width: 25%;
+  pointer-events: none;
+}
+
+.pic-edge-prev {
+  left: 0;
+}
+
+.pic-edge-next {
+  right: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pic-box {
+    cursor: zoom-in;
+  }
+
+  /* The player answers its own taps, so the box stops offering a zoom over it. */
+  .pic-box.clip-up {
+    cursor: auto;
+  }
+
+  .zoom-box {
+    cursor: zoom-out;
+  }
+
+  /* Past the fitted scale a sideways drag pans the picture, so the bands stay inert. */
+  .zoom-box[data-zoomed] {
+    cursor: grab;
+  }
+
+  .zoom-box[data-zoomed]:active {
+    cursor: grabbing;
+  }
+
+  /* `clip-up` and `marked` are written by FullScreenZoom. The player answers its own taps, and a
+     marked picture has no pixels to look closer at, so the view stops offering a zoom. */
+  .zoom-box.clip-up,
+  .zoom-box.marked {
+    cursor: auto;
+  }
+
+  .pic-edge.turns {
+    pointer-events: auto;
+  }
+
+  .pic-edge-prev.turns {
+    cursor: var(--chevron-prev);
+  }
+
+  .pic-edge-next.turns {
+    cursor: var(--chevron-next);
+  }
+
+  /* `clip-up` is written by Gallery while the player's frame is drawn, and by FullScreenZoom while
+     the player holds the screen. Each band shrinks to a square at the middle of its side: the player
+     draws its own controls along the top of the frame and along the bottom, and a quarter of the box
+     would cover both. */
+  .pic-box.clip-up .pic-edge,
+  .zoom-box.clip-up .pic-edge {
+    inset-block-start: 50%;
+    inset-block-end: auto;
+    transform: translateY(-50%);
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+}
+
+/* A player answers touches of its own, so the card that shows one carries its own band for the
+   swipe. Only a finger needs this: under a cursor the reader keeps the player's controls and the edge
+   squares turn the page. The band stops above the bar the reader drags the progress along. */
+@media (hover: none) and (pointer: coarse) {
+  .pic-swipe {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 0;
+    inset-block-end: 3.25rem;
+  }
+}

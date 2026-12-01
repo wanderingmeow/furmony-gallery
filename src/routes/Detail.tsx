@@ -16,7 +16,8 @@ import { listings, isLoading, dataReady } from "../stores/listingsStore";
 import { debuts } from "../stores/debutsStore";
 import { detailImages } from "../model/domain";
 import type { AdoptListing } from "../model/types";
-import { gallerySlots } from "../components/gallery/slots";
+import type { DebutVideo } from "../data/debuts";
+import { gallerySlots, isClip, slotFace } from "../components/gallery/slots";
 import type { DetailEntry } from "../model/detailTrail";
 import { sizedUrl, stableImageUrl } from "../data/image";
 import { QuestionOutlined } from "@ant-design/icons-svg";
@@ -45,7 +46,10 @@ export function Detail(props: { onClose: () => void }) {
   );
 
   const [index, setIndex] = createSignal(0);
-  const [full, setFull] = createSignal(false);
+  const [zoomOpen, setZoomOpen] = createSignal(false);
+  const goTo = (at: number): void => {
+    setIndex(at);
+  };
 
   // Only a related tap sets this field. The grid, a link and the notification panel leave it
   // empty, so there is no ← to draw. See model/detailTrail.
@@ -67,7 +71,7 @@ export function Detail(props: { onClose: () => void }) {
         if (!id) return;
         setIndex(0); // how far the old listing was paged through says nothing about this one
         // Otherwise the zoom would still show the listing you came from.
-        setFull(false);
+        setZoomOpen(false);
         // A related tap navigates detail → detail and leaves this component mounted, so
         // without this the reader stays where the old listing left them. The scroll is
         // animated: the new cover should arrive as travel, not as a cut.
@@ -136,6 +140,11 @@ export function Detail(props: { onClose: () => void }) {
     const one = at(slots());
     return one?.kind === "pic" ? one.url : (sizedUrl(head(), "detail") ?? "");
   };
+  // The viewer plays the clip on the square it stands on, so it needs the clip and not a picture.
+  const currentClip = (): DebutVideo | undefined => {
+    const one = at(slots());
+    return one?.kind === "clip" ? one.clip : undefined;
+  };
   const currentFull = (): string => {
     const one = at(slots());
     const raw = one?.kind === "pic" ? pictures()[one.pic] : (head() ?? "");
@@ -165,7 +174,7 @@ export function Detail(props: { onClose: () => void }) {
   // closes one layer instead of both.
   onMount(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !full()) props.onClose();
+      if (e.key === "Escape" && !zoomOpen()) props.onClose();
     };
     document.addEventListener("keydown", handler);
     onCleanup(() => document.removeEventListener("keydown", handler));
@@ -215,22 +224,33 @@ export function Detail(props: { onClose: () => void }) {
             listing={l()}
             slots={slots()}
             index={index}
-            setIndex={setIndex}
-            onOpenFull={() => setFull(true)}
+            setIndex={goTo}
+            onOpenFull={() => setZoomOpen(true)}
             onContentChange={() => fit()}
           />
         )}
       </Show>
 
       {/* The zoom goes to the body, so the sheet's overflow and transform cannot clip it */}
-      <Show when={full()}>
+      <Show when={zoomOpen()}>
         <Portal>
           <FullScreenZoom
             imageUrl={current() ?? ""}
             fullUrl={currentFull()}
             count={zoomCount()}
             index={index}
-            onClose={() => setFull(false)}
+            clip={currentClip()}
+            urlAt={(at) => slotFace(slots()[at]).url}
+            fullAt={(at) => {
+              const one = slots()[at];
+              if (!one) return "";
+              return isClip(one)
+                ? (sizedUrl(head(), "full") ?? "")
+                : (sizedUrl(pictures()[one.pic], "full") ?? "");
+            }}
+            clipAt={(at) => slotFace(slots()[at]).clip}
+            onStep={(delta) => goTo(index() + delta)}
+            onClose={() => setZoomOpen(false)}
           />
         </Portal>
       </Show>

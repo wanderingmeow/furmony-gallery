@@ -432,7 +432,15 @@ export function buildConfig(mode: string): UserConfig {
     // GitHub Pages serves at https://<user>.github.io/furmony-gallery/ (sub-path)
     base: "/furmony-gallery",
     // remote access to this dev machine, so the host stays open and the port is fixed
-    server: { host: true, port: 5173, strictPort: true },
+    server: {
+      host: true,
+      port: 5173,
+      strictPort: true,
+      // macOS reports no change event for a volume that is not the boot one, and this project often
+      // runs from a disk image. Without polling the dev server keeps handing the page the modules it
+      // first read and says nothing about it.
+      watch: { usePolling: true, useFsEvents: false, interval: 250 },
+    },
     // the same address for dev and preview; strictPort fails when the port is taken
     preview: { host: true, port: 5173, strictPort: true },
     define: {

@@ -127,7 +127,7 @@ export function GalleryStrip(props: {
 }
 
 /** The square that offers the clip: Bilibili's own cover, the length written on it, and a mark that
- *  says tapping it starts something. */
+ *  says the square can be chosen. */
 function VideoThumb(props: {
   url: string;
   seconds: number;
@@ -145,7 +145,7 @@ function VideoThumb(props: {
       style={{
         "border-color": props.active ? "var(--color-accent)" : "transparent",
       }}
-      aria-label={tr("detail.playDebut")}
+      aria-label={tr("detail.selectDebut")}
       aria-pressed={props.playing}
       onClick={() => props.onAsk()}
     >

@@ -16,10 +16,23 @@ export type TapPointer = {
   timeStamp: number;
   clientX: number;
   clientY: number;
+  /** 0 is the primary button: the left mouse button, or a finger. */
+  button: number;
+  /** What made the press: "touch" is a finger, "mouse" is a cursor. Only a finger has a double tap
+   *  in front of a picture. */
+  pointerType: string;
 };
 
 /** How long a press still counts as a tap. Past it the reader is holding, not tapping. */
 const TAP_MS = 400;
+
+/** How long a second tap has to arrive in to be the same gesture. A caller that answers a double
+ *  tap holds the first one for this long, because the first tap of a double tap would otherwise be
+ *  taken for a single one. */
+export const DOUBLE_TAP_MS = 280;
+
+/** Where a press landed, and whether a finger made it. */
+export type TapPoint = { x: number; y: number; finger: boolean };
 
 /** How far a finger may drift while it is down. A pan moves by more than this. */
 export const TAP_SLOP = 10;
@@ -36,13 +49,17 @@ export type TapGate = {
   up(event: TapPointer): void;
   /** For every `pointercancel`. */
   cancel(): void;
+  /** Whether a finger is down now. A tap that turns into a pinch has one by the time the next tap
+   *  would be answered. */
+  holding(): boolean;
 };
 
 /** Watches presses and calls `onTap` once for a single tap on a watched target. */
 export function makeTapGate(opts: {
   /** Whether this press landed on something that the caller watches. */
   owns: (target: EventTarget | null) => boolean;
-  onTap: () => void;
+  /** A single tap, and where it landed. */
+  onTap: (point: TapPoint) => void;
 }): TapGate {
   let fingers = 0;
   let extraFinger = false;
@@ -50,9 +67,19 @@ export function makeTapGate(opts: {
   let downTime = 0;
   let downX = 0;
   let downY = 0;
+  let finger = false;
+
+  const reset = () => {
+    fingers = 0;
+    extraFinger = false;
+    onWatched = false;
+  };
 
   return {
     down(event) {
+      // The browser's menu opens on a right press, and that menu takes the release. Counting this
+      // press leaves a finger down forever.
+      if (event.button) return reset();
       fingers += 1;
       if (fingers > 1) extraFinger = true;
       onWatched = opts.owns(event.target);
@@ -60,6 +87,7 @@ export function makeTapGate(opts: {
       downTime = event.timeStamp;
       downX = event.clientX;
       downY = event.clientY;
+      finger = event.pointerType === "touch";
     },
 
     up(event) {
@@ -80,16 +108,14 @@ export function makeTapGate(opts: {
         extraFinger = false;
         onWatched = false;
       }
-      if (tapped) opts.onTap();
+      if (tapped) opts.onTap({ x: downX, y: downY, finger });
     },
 
     // The browser takes a gesture over (a system swipe, or the OS reclaiming the touch) and never
     // says what the reader meant, so this only resets.
-    cancel() {
-      fingers = 0;
-      extraFinger = false;
-      onWatched = false;
-    },
+    cancel: reset,
+
+    holding: () => fingers > 0,
   };
 }
 
@@ -101,6 +127,10 @@ export function makeTapGate(opts: {
 export function watchTaps(opts: {
   owns: (target: EventTarget | null) => boolean;
   onTap: () => void;
+  /** A second tap inside `DOUBLE_TAP_MS` of the first. Given this, the first tap waits out that
+   *  window, because the surface cannot tell a single tap from the start of a double one any
+   *  earlier. */
+  onDoubleTap?: (x: number, y: number) => void;
 }): () => void {
   // The removal sits on a bare timer. Cleanup owned by the closing surface would remove the
   // listener before the click arrives.
@@ -115,19 +145,41 @@ export function watchTaps(opts: {
       CLICK_AFTER_TAP_MS,
     );
   };
+  let pending: ReturnType<typeof setTimeout> | undefined;
   const gate = makeTapGate({
     owns: opts.owns,
-    onTap: () => {
+    onTap: ({ x, y, finger }) => {
       blockNextClick();
-      opts.onTap();
+      // Two clicks of a mouse are two clicks at the same thing, so a cursor is answered at once:
+      // holding it back would cost a click for nothing.
+      if (!opts.onDoubleTap || !finger) {
+        opts.onTap();
+        return;
+      }
+      if (pending !== undefined) {
+        clearTimeout(pending);
+        pending = undefined;
+        opts.onDoubleTap(x, y);
+        return;
+      }
+      pending = setTimeout(() => {
+        pending = undefined;
+        // A finger down by now belongs to a pinch, and a pinch is not a tap on anything.
+        if (gate.holding()) return;
+        opts.onTap();
+      }, DOUBLE_TAP_MS);
     },
   });
   window.addEventListener("pointerdown", gate.down, true);
   window.addEventListener("pointerup", gate.up);
   window.addEventListener("pointercancel", gate.cancel);
+  // A long press opens a callout and sends no `pointercancel`: the menu is the only notice here.
+  window.addEventListener("contextmenu", gate.cancel);
   return () => {
+    if (pending !== undefined) clearTimeout(pending);
     window.removeEventListener("pointerdown", gate.down, true);
     window.removeEventListener("pointerup", gate.up);
     window.removeEventListener("pointercancel", gate.cancel);
+    window.removeEventListener("contextmenu", gate.cancel);
   };
 }

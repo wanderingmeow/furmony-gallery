@@ -1,21 +1,53 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeTapGate, watchTaps, type TapPointer } from "./tapGate";
+import {
+  DOUBLE_TAP_MS,
+  makeTapGate,
+  watchTaps,
+  type TapPointer,
+} from "./tapGate";
 
 const picture = { name: "picture" } as unknown as EventTarget;
 const button = { name: "button" } as unknown as EventTarget;
 
-/** A pointer event as far as the gate can see it: where it landed, where, and when. */
+/** A pointer event as far as the gate can see it: its target, where it landed, when, and which
+ *  button. */
 const at = (
   target: EventTarget | null,
   x = 100,
   y = 100,
   t = 0,
+  whichButton = 0,
+  pointerType = "touch",
 ): TapPointer => ({
   target,
   timeStamp: t,
   clientX: x,
   clientY: y,
+  button: whichButton,
+  pointerType,
 });
+
+const RIGHT = 2;
+
+/** A pointer event with the kind of pointer that made it. happy-dom has no `PointerEvent`, and a
+ *  plain `MouseEvent` carries no `pointerType`. */
+function pointer(
+  el: Element,
+  type: string,
+  x = 40,
+  y = 40,
+  pointerType = "touch",
+): void {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  Object.assign(event, { pointerType });
+  el.dispatchEvent(event);
+}
+
+/** One finger, down and up. */
+const fingerTap = (el: Element, x = 40, y = 40): void => {
+  pointer(el, "pointerdown", x, y);
+  pointer(el, "pointerup", x, y);
+};
 
 function gate() {
   const taps: number[] = [];
@@ -126,6 +158,22 @@ describe("tapGate", () => {
     expect(taps).toHaveLength(1);
   });
 
+  // The menu takes the release of a right press, so that finger never lifts here.
+  it("takes a tap after a right press whose release never came", () => {
+    const { taps, g } = gate();
+    g.down(at(picture, 100, 300, 0, RIGHT));
+    g.down(at(picture, 100, 300, 1000));
+    g.up(at(picture, 100, 300, 1060));
+    expect(taps).toHaveLength(1);
+  });
+
+  it("takes no tap from a right press on the picture", () => {
+    const { taps, g } = gate();
+    g.down(at(picture, 100, 300, 0, RIGHT));
+    g.up(at(picture, 100, 300, 60, RIGHT));
+    expect(taps).toHaveLength(0);
+  });
+
   // A pan resets the press, and the next tap on the same picture still closes: this is the other
   // reset path, the one that a pinch does not go through.
   it("takes a tap that follows a pan", () => {
@@ -181,6 +229,30 @@ describe("tapGate", () => {
     host.remove();
   });
 
+  // Without this reset, one long press leaves the picture impossible to close.
+  it("takes a tap after a menu opened under a press", () => {
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    let taps = 0;
+    const dispose = watchTaps({
+      owns: () => true,
+      onTap: () => {
+        taps += 1;
+      },
+    });
+    const send = (type: string) =>
+      surface.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, clientX: 40, clientY: 40 }),
+      );
+    send("pointerdown");
+    send("contextmenu");
+    send("pointerdown");
+    send("pointerup");
+    expect(taps).toBe(1);
+    dispose();
+    surface.remove();
+  });
+
   // The second half matters as much as the first: a listener that never left the document would
   // block the reader's next tap.
   it("stops the click that follows an accepted tap, then lets clicks through again", () => {
@@ -222,5 +294,99 @@ describe("tapGate", () => {
     dispose();
     surface.remove();
     behind.remove();
+  });
+  // A double tap and a single one start the same way, so the first tap waits out the window a
+  // second one arrives in.
+  it("answers a pair of taps as one double tap", () => {
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    let taps = 0;
+    const doubles: number[][] = [];
+    const dispose = watchTaps({
+      owns: () => true,
+      onTap: () => {
+        taps += 1;
+      },
+      onDoubleTap: (x, y) => {
+        doubles.push([x, y]);
+      },
+    });
+    fingerTap(surface, 60, 30);
+    expect(taps, "the first tap waits").toBe(0);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS - 40);
+    fingerTap(surface, 60, 30);
+    vi.advanceTimersByTime(PAST_WINDOW_MS);
+    expect(doubles, "the pair is one gesture, at where it landed").toEqual([
+      [60, 30],
+    ]);
+    expect(taps, "the pair is not also a single tap").toBe(0);
+    dispose();
+    surface.remove();
+  });
+
+  it("takes a single tap once the window for a second one has passed", () => {
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    let taps = 0;
+    const dispose = watchTaps({
+      owns: () => true,
+      onTap: () => {
+        taps += 1;
+      },
+      onDoubleTap: () => {},
+    });
+    fingerTap(surface);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 10);
+    expect(taps).toBe(1);
+    dispose();
+    surface.remove();
+  });
+
+  // A pinch begins with a tap. The finger that is still down when the window closes says the tap
+  // went somewhere else.
+  it("takes no tap when a finger is down as the window closes", () => {
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    let taps = 0;
+    const dispose = watchTaps({
+      owns: () => true,
+      onTap: () => {
+        taps += 1;
+      },
+      onDoubleTap: () => {},
+    });
+    fingerTap(surface);
+    pointer(surface, "pointerdown");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 10);
+    expect(taps).toBe(0);
+    pointer(surface, "pointerup");
+    dispose();
+    surface.remove();
+  });
+
+  // Two clicks of a cursor are two clicks at the same thing, so a cursor is answered at once and
+  // never waits for a second one that would mean nothing.
+  it("answers a cursor's pair of clicks as two clicks", () => {
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    let taps = 0;
+    const doubles: number[][] = [];
+    const dispose = watchTaps({
+      owns: () => true,
+      onTap: () => {
+        taps += 1;
+      },
+      onDoubleTap: (x, y) => {
+        doubles.push([x, y]);
+      },
+    });
+    for (const _ of [1, 2]) {
+      pointer(surface, "pointerdown", 40, 40, "mouse");
+      pointer(surface, "pointerup", 40, 40, "mouse");
+    }
+    expect(taps, "a cursor is not held for a second click").toBe(2);
+    expect(doubles).toEqual([]);
+    dispose();
+    surface.remove();
   });
 });

@@ -5,7 +5,7 @@
 // Only a picture from X has a say. A picture from another host fails for its own reasons, and its
 // failure must not blacken every picture on X.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { X_STALL_MS } from "./xReachStore";
+import { X_STALL_MS, type XGallery } from "./xReachStore";
 
 const X = "https://pbs.twimg.com/media/one.jpg";
 const ELSEWHERE = "https://cdn.example.invalid/a.png";
@@ -21,6 +21,20 @@ describe("what a sheet estimates about X", () => {
   });
 
   const load = async () => await import("./xReachStore");
+
+  it("ends the wait when the component that owns it goes away", async () => {
+    const { createRoot } = await import("solid-js");
+    const { useXGallery, xBlocked } = await load();
+    let gallery: XGallery | undefined;
+    createRoot((dispose) => {
+      gallery = useXGallery();
+      gallery.watched(X);
+      dispose();
+    });
+    vi.advanceTimersByTime(X_STALL_MS);
+    expect(gallery!.blocked(X)).toBeUndefined();
+    expect(xBlocked()).toBeUndefined();
+  });
 
   it("claims nothing before a picture has stopped", async () => {
     const { createXGallery, xBlocked } = await load();

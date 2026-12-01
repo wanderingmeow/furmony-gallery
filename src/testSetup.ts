@@ -1,6 +1,6 @@
 // Vitest setup: provide IndexedDB (fake-indexeddb) + a guaranteed global localStorage.
 import "fake-indexeddb/auto";
-import { beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 // The suite quotes the app in 简体中文, the language the dictionaries are written in. 重置 hands the
 // language back to whatever the browser asked for, so this file has to give the browser one, and
@@ -84,3 +84,20 @@ export function withSwitch(on = true): void {
     Object.defineProperty(window.HTMLInputElement.prototype, "switch", prop);
   else Reflect.deleteProperty(window.HTMLInputElement.prototype, "switch");
 }
+
+// The OS switch each animation reads where it starts. A test asks for it, and the browser's own
+// answer comes back afterwards, so no test leaves another one wearing less motion.
+const realMatchMedia = window.matchMedia;
+export function reduceMotion(on = true): void {
+  window.matchMedia = ((query: string) => ({
+    matches: on && query.includes("reduced-motion"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  })) as unknown as typeof window.matchMedia;
+}
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});

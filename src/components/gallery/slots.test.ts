@@ -2,7 +2,13 @@
 // the debut day. The clip's place is a number, and a wrong number is a gallery that reads in the
 // wrong order, so the order is what these tests hold.
 import { describe, expect, it } from "vitest";
-import { gallerySlots, type ClipSlot } from "./slots";
+import {
+  gallerySlots,
+  isClip,
+  slotFace,
+  slotHeight,
+  type ClipSlot,
+} from "./slots";
 
 const ART = [
   "https://cdn.example.invalid/one.jpg",
@@ -70,5 +76,30 @@ describe("the squares a gallery swipes through", () => {
 
   it("stands one clip square for a listing with no pictures at all", () => {
     expect(order([], [], CLIP, 0)).toEqual(["clip"]);
+  });
+});
+
+describe("the rules a square carries", () => {
+  const squares = gallerySlots(ART, COPIES, CLIP, 1);
+  const height = {
+    picture: (url: string) => (url === ART[0] ? 150 : 200),
+    video: () => 583,
+  };
+
+  it("names the clip's face and height from the same square", () => {
+    const clip = squares.find(isClip)!;
+    expect(slotFace(clip)).toEqual({ url: CLIP.url, clip: CLIP.clip });
+    expect(slotHeight(clip, height)).toBe(583);
+  });
+
+  it("uses the picture's own address and shape for the other squares", () => {
+    const pic = squares.find((one) => !isClip(one))!;
+    expect(slotFace(pic).clip).toBeUndefined();
+    expect(slotHeight(pic, height)).toBe(150);
+  });
+
+  it("has no face and no height outside the list", () => {
+    expect(slotFace(undefined).url).toBe("");
+    expect(slotHeight(undefined, height)).toBeUndefined();
   });
 });

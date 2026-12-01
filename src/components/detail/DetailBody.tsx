@@ -32,6 +32,7 @@ export function DetailBody(props: {
   slots: GallerySlot[];
   index: () => number;
   setIndex: (i: number) => void;
+  /** Whether a page the user turned may bring the clip's player with it. */
   onOpenFull: () => void;
   /** Something inside grew or shrank, so the card around this measures again. */
   onContentChange?: () => void;
@@ -70,6 +71,7 @@ export function DetailBody(props: {
               maxH={picMaxH()}
               clipMaxH={clipMaxH()}
               bleed={() => BOX[shape()].stripBleed}
+              gap={() => DETAIL_PAD_X}
               holdHeight={panel()}
               onPicHeightChange={props.onContentChange}
             />

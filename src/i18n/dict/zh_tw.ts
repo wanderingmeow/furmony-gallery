@@ -91,6 +91,7 @@ export const zh_tw: Dict = {
     notFound: "找不到該設定",
     goOfficial: "前往官網",
     playDebut: "播放出場影片",
+    selectDebut: "選擇出場影片",
     openPicture: "打開這張圖",
   },
 

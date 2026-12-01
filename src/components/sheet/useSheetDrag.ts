@@ -49,7 +49,7 @@ export function useSheetDrag(options: {
     startScrollTop = (e.currentTarget as HTMLElement).scrollTop;
     sheetH = options.getSheet()?.offsetHeight || window.innerHeight;
     samples.length = 0;
-    samples.push({ t: performance.now(), y: startY });
+    samples.push({ t: performance.now(), pos: startY });
   }
 
   function onMove(e: TouchEvent) {
@@ -63,7 +63,7 @@ export function useSheetDrag(options: {
     setDragging(true);
     setGestured(true);
     setPos(Math.min(Math.max(0, dy) / sheetH, 1));
-    samples.push({ t: performance.now(), y: e.touches[0].clientY });
+    samples.push({ t: performance.now(), pos: e.touches[0].clientY });
     if (samples.length > MAX_SAMPLES) samples.shift();
   }
 

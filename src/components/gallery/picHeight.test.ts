@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EASE } from "../../draw/anim";
-import { fittedHeight, heightStyle, moveStyle } from "./picHeight";
+import { PICTURE_FADE_MS } from "./galleryTiming";
+import { fittedHeight, heightStyle, moveCss, moveStyle } from "./picHeight";
 
 const pic = (w: number, h: number) => ({ naturalWidth: w, naturalHeight: h });
 
@@ -45,14 +45,36 @@ describe("the height a picture is drawn at", () => {
 
 describe("the transition a picture carries", () => {
   it("times the fade alone when the height is held", () => {
-    expect(moveStyle({ held: true, eased: true })).toBe("opacity 300ms");
-    expect(moveStyle({ held: true, eased: false })).toBe("opacity 300ms");
+    expect(moveStyle({ still: true, eased: true })).toEqual({
+      heightMs: 0,
+      opacityMs: PICTURE_FADE_MS,
+    });
+    expect(moveStyle({ still: true, eased: false })).toEqual({
+      heightMs: 0,
+      opacityMs: PICTURE_FADE_MS,
+    });
   });
 
   it("adds the height once the layout has produced it", () => {
-    expect(moveStyle({ held: false, eased: true })).toBe(
-      `height 220ms ${EASE}, opacity 300ms`,
-    );
-    expect(moveStyle({ held: false, eased: false })).toBe("none");
+    expect(moveStyle({ still: false, eased: true })).toMatchObject({
+      heightMs: PICTURE_FADE_MS,
+      opacityMs: PICTURE_FADE_MS,
+    });
+    expect(moveStyle({ still: false, eased: false })).toEqual({
+      heightMs: 0,
+      opacityMs: 0,
+    });
+  });
+
+  it("assembles the CSS at the edge of the DOM", () => {
+    expect(
+      moveCss({
+        heightMs: 300,
+        opacityMs: 300,
+        easing: "linear",
+      }),
+    ).toBe("height 300ms linear, opacity 300ms");
+    expect(moveCss({ heightMs: 0, opacityMs: 300 })).toBe("opacity 300ms");
+    expect(moveCss({ heightMs: 0, opacityMs: 0 })).toBe("none");
   });
 });

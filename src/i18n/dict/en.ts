@@ -117,6 +117,7 @@ export const en: Dict = {
     goOfficial: "Official site",
     /** The clip of the suit's debut, which the studio posts on its own account. */
     playDebut: "Play the debut clip",
+    selectDebut: "Select the debut clip",
     openPicture: "Open this picture",
   },
 
