@@ -5,6 +5,7 @@ import type { AdoptListing } from "../model/types";
 
 let mod: typeof import("./notificationStore");
 beforeEach(async () => {
+  sessionStorage.removeItem("furmony_notifications");
   vi.resetModules(); // fresh module → the queue and uid counter start empty
   mod = await import("./notificationStore");
 });
@@ -39,7 +40,7 @@ describe("notifyListingChanges", () => {
   });
 
   it("says nothing while a listing is only on hold", () => {
-    // The site reserves a listing for the first buyer for 15 minutes, and most of those
+    // The site reserves a listing for the first buyer for 10 minutes, and most of those
     // reservations end without payment.
     expect(
       diff([listing({ isLock: 0 })], [listing({ isLock: 1 })]),
@@ -109,5 +110,66 @@ describe("notifyListingChanges", () => {
     expect(
       diff([listing({ nonrecurringExpense: undefined })], [listing()]),
     ).toHaveLength(0);
+  });
+});
+
+describe("notification persistence", () => {
+  it("keeps the queue across a reload", async () => {
+    diff(
+      [listing({ isLock: 0, nonrecurringExpense: 30800 })],
+      [listing({ isLock: 2, nonrecurringExpense: 33000 })],
+    );
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    expect(reloaded.getNotifications()).toMatchObject([
+      { kind: "lock", isLocked: true },
+      { kind: "price", from: 30800, to: 33000 },
+    ]);
+  });
+
+  it("continues uid numbering after a reload", async () => {
+    diff([listing({ isLock: 0 })], [listing({ isLock: 2 })]);
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    reloaded.notifyListingChanges(
+      [listing({ isLock: 0 })],
+      [listing({ isLock: 2 })],
+    );
+    expect(reloaded.getNotifications().map((n) => n.uid)).toEqual([1, 2]);
+  });
+
+  it("removes the stored copy when a notification is dismissed", async () => {
+    const out = diff([listing({ isLock: 0 })], [listing({ isLock: 2 })]);
+    mod.removeNotification(out[0].uid);
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    expect(reloaded.getNotifications()).toEqual([]);
+  });
+
+  it("starts empty when the stored queue is corrupt", async () => {
+    sessionStorage.setItem("furmony_notifications", "{not json");
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    expect(reloaded.getNotifications()).toEqual([]);
+  });
+
+  it("drops entries that are not notifications", async () => {
+    sessionStorage.setItem(
+      "furmony_notifications",
+      JSON.stringify([
+        {
+          uid: 1,
+          id: 2,
+          name: "x",
+          kind: "lock",
+          isLocked: true,
+        },
+        { uid: 2 },
+        null,
+      ]),
+    );
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    expect(reloaded.getNotifications()).toHaveLength(1);
   });
 });

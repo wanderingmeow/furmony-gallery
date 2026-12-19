@@ -39,7 +39,7 @@ _Furmony Gallery_ is a **static site** that reads the public listing of [Furmony
 
 Thinking about **buying**? The parts that matter first:
 
-- The status row reads **Open**, **Lock in progress**, **Locked**, or **Adopted**. A hold lasts 15 minutes and most of them lapse unpaid; a lock is a paid deposit.
+- The status row reads **Open**, **Lock in progress**, **Locked**, or **Adopted**. A hold lasts 10 minutes and most of them lapse unpaid; a lock is a paid deposit.
 - A listing with debut photos is already adopted: the studio posts that album on the day the suit goes to its owner, so this site reads **Adopted** while the official flag still says open.
 - **Debut photos only** keeps the suits with a photo from their first outing.
 - Push tells you when a listing appears, a lock changes, or the full price moves.

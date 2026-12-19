@@ -24,25 +24,76 @@ export type ListingChange =
       to: number;
     };
 
-let notifUid = 0;
+// Notifications survive the reload a service-worker update performs right after a listing diff
+// lands: the cache already holds the new rows by then, so the diff cannot be replayed and a queue
+// kept only in memory is gone on the next document. sessionStorage carries the queue across that
+// reload without taking it into a later visit.
+const QUEUE_KEY = "furmony_notifications";
+
+function isListingChange(value: unknown): value is ListingChange {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Record<string, unknown>;
+  if (
+    typeof c.uid !== "number" ||
+    typeof c.id !== "number" ||
+    typeof c.name !== "string"
+  )
+    return false;
+  if (c.kind === "lock") return typeof c.isLocked === "boolean";
+  if (c.kind === "price")
+    return typeof c.from === "number" && typeof c.to === "number";
+  return false;
+}
+
+function readQueue(): ListingChange[] {
+  try {
+    const raw = sessionStorage.getItem(QUEUE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isListingChange) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveQueue(queue: ListingChange[]): void {
+  try {
+    sessionStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // Private mode or a full quota: the queue on screen stays usable either way.
+  }
+}
+
+const restored = readQueue();
+let notifUid = restored.reduce((max, n) => Math.max(max, n.uid), 0);
+const [notifications, setNotifications] =
+  createSignal<ListingChange[]>(restored);
+
+function setQueue(next: ListingChange[]): void {
+  setNotifications(next);
+  saveQueue(next);
+}
+
+export function getNotifications(): ListingChange[] {
+  return notifications();
+}
+
+export function enqueueChanges(changes: ListingChange[]): void {
+  if (changes.length === 0) return;
+  setQueue([...notifications(), ...changes]);
+}
+
+export function removeNotification(uid: number): void {
+  setQueue(notifications().filter((n) => n.uid !== uid));
+}
+
 function nextUid(): number {
   notifUid += 1;
   return notifUid;
 }
 
-const [notifications, setNotifications] = createSignal<ListingChange[]>([]);
-export function getNotifications(): ListingChange[] {
-  return notifications();
-}
-export function enqueueChanges(changes: ListingChange[]): void {
-  setNotifications((q) => [...q, ...changes]);
-}
-export function removeNotification(uid: number): void {
-  setNotifications((q) => q.filter((n) => n.uid !== uid));
-}
-
 // This reports two changes: the paid lock (isCommittedLock) and the price on the card
-// (displayPrice). A hold (isLock 1) is left out on purpose. The site reserves a listing for 15
+// (displayPrice). A hold (isLock 1) is left out on purpose. The site reserves a listing for 10
 // minutes, and most of those reservations end without payment. No other field is checked, because
 // the card only shows displayPrice.
 export function notifyListingChanges(
@@ -95,6 +146,5 @@ export function notifyListingChanges(
       }
     }
   }
-  if (changes.length === 0) return;
   enqueueChanges(changes);
 }

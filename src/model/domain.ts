@@ -116,7 +116,7 @@ export function isLocked(listing: AdoptListing): boolean {
   return (listing.isLock ?? 0) > 0;
 }
 
-/** The deposit was paid, so the lock is real. A hold (1) lasts 15 minutes and most of them end
+/** The deposit was paid, so the lock is real. A hold (1) lasts 10 minutes and most of them end
  *  without payment, so it is not worth a notification. The notification rule uses this flag, and
  *  the server's push rule matches it. */
 export function isCommittedLock(listing: AdoptListing): boolean {
