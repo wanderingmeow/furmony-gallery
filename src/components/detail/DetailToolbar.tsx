@@ -12,6 +12,7 @@ import {
   ExportOutlined,
 } from "@ant-design/icons-svg";
 import { isLocked } from "../../model/domain";
+import { SHOW_OFFICIAL_LINK } from "../../data/switches";
 import {
   PLATFORM_ORDER,
   buildUrl,
@@ -91,7 +92,8 @@ function SocialChips(props: { item: AdoptListing }) {
 }
 
 // The bar at the foot of the detail: 收藏 toggle (works for locked listings too) + social chips
-// (locked only) + 前往官网.
+// (locked only) + 前往官网, which is behind `SHOW_OFFICIAL_LINK` while the studio's site is
+// unreachable.
 export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
   const wishlisted = () => isWishlisted(props.item.adoptId);
   return (
@@ -116,17 +118,19 @@ export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
           <SocialChips item={props.item} />
         </Show>
         <div class="flex-1" />
-        <a
-          href={`https://www.furmony.com/product/detail?id=${props.item.adoptId}&type=LYWT`}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="press-host"
-        >
-          <span class="press-face flex items-center gap-1.5 h-9 px-4 rounded-lg bg-accent text-white text-sm font-semibold">
-            {tr("detail.goOfficial")}
-            <AntIcon icon={ExportOutlined} size={14} />
-          </span>
-        </a>
+        <Show when={SHOW_OFFICIAL_LINK}>
+          <a
+            href={`https://www.furmony.com/product/detail?id=${props.item.adoptId}&type=LYWT`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="press-host"
+          >
+            <span class="press-face flex items-center gap-1.5 h-9 px-4 rounded-lg bg-accent text-white text-sm font-semibold">
+              {tr("detail.goOfficial")}
+              <AntIcon icon={ExportOutlined} size={14} />
+            </span>
+          </a>
+        </Show>
       </div>
     </div>
   );

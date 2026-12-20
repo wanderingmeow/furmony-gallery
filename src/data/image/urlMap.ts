@@ -2,6 +2,11 @@
 // Reads go through an in-memory Map. Writes are debounced, and only the paths changed since the last
 // write go to the store.
 import { IMG_URL_STORE, putMany, readAll } from "../idb";
+import {
+  coverCandidates,
+  coverPathForUrl,
+  resolveCoverUrl,
+} from "../listingProviders";
 
 let imageUrlMap: Map<string, string> | null = null;
 const recentRaw = new Map<string, string>(); // path -> newest signed URL, for the error retry
@@ -68,6 +73,11 @@ export function urlPath(raw: string): string {
   return q === -1 ? raw : raw.slice(0, q);
 }
 
+/** The address a picture is asked at, without the parts a retry changes: signatures and mirror hosts. */
+export function imageKey(url: string): string {
+  return coverPathForUrl(url) ?? urlPath(url);
+}
+
 /**
  * The URL to put in `src`. The browser caches an image by its full URL, so the fresh signature the
  * API just handed out misses the cache even when the picture is already there. This returns the
@@ -75,6 +85,20 @@ export function urlPath(raw: string): string {
  */
 export function stableImageUrl(raw: string | undefined): string | undefined {
   if (!raw) return raw;
+
+  // The fallback provider stores covers as relative paths. They are served from the CDN mirrors,
+  // and the chosen mirror is kept in the same table, so a cover that failed on one host stays
+  // away from it on later visits.
+  const fallback = resolveCoverUrl(raw);
+  if (fallback) {
+    const map = loadMap();
+    const memo = map.get(raw);
+    if (memo) return memo;
+    map.set(raw, fallback);
+    markDirty(raw);
+    return fallback;
+  }
+
   const path = urlPath(raw);
   if (path === raw) return raw;
   recentRaw.set(path, raw);
@@ -86,25 +110,74 @@ export function stableImageUrl(raw: string | undefined): string | undefined {
   return raw;
 }
 
-// A URL remembered from an earlier visit can expire. On a failed load, the newest signed URL seen for
-// this path takes over this element, up to twice, and the map as well.
-export function onImageError(e: Event): void {
-  const img = e.target as HTMLImageElement;
-  if (!img) return;
-  const tries = Number(img.dataset.retry || 0);
-  if (tries >= 2) return;
-  const src = img.currentSrc || img.src;
-  const path = urlPath(src);
-  const fresh = recentRaw.get(path);
-  img.dataset.retry = String(tries + 1);
-  const map = loadMap();
-  if (fresh && map.get(path) !== fresh) {
-    // Every later read of this path is handed what the map holds, and this element just failed to
-    // load what is in there now.
-    map.set(path, fresh);
-    markDirty(path);
+const SIGNED_RETRIES = 2;
+
+function retryCount(img: HTMLImageElement, key: string): number {
+  if (img.dataset.retryKey !== key) {
+    img.dataset.retryKey = key;
+    img.dataset.retry = "0";
   }
-  img.src = fresh && fresh !== src ? fresh : src;
+  return Number(img.dataset.retry || 0);
+}
+
+function advanceRetry(img: HTMLImageElement, tries: number): void {
+  img.dataset.retry = String(tries + 1);
+}
+
+function rememberUrl(key: string, url: string): void {
+  const map = loadMap();
+  if (map.get(key) !== url) {
+    map.set(key, url);
+    markDirty(key);
+  }
+}
+
+function retryFallbackCover(
+  img: HTMLImageElement,
+  src: string,
+  raw: string,
+): boolean {
+  const tries = retryCount(img, raw);
+  const candidates = coverCandidates(raw);
+  if (tries >= candidates.length - 1) return false;
+
+  const index = candidates.indexOf(src);
+  const next =
+    index === -1 ? candidates[0] : candidates[(index + 1) % candidates.length];
+  if (next === src) return false;
+
+  advanceRetry(img, tries);
+  rememberUrl(raw, next);
+  img.src = next;
+  return true;
+}
+
+function retrySignedImage(img: HTMLImageElement, src: string): boolean {
+  const path = urlPath(src);
+  const tries = retryCount(img, path);
+  if (tries >= SIGNED_RETRIES) return false;
+
+  const fresh = recentRaw.get(path);
+  const next = fresh && fresh !== src ? fresh : src;
+  if (fresh) rememberUrl(path, fresh);
+  advanceRetry(img, tries);
+  if (next === src) return false;
+  img.src = next;
+  return true;
+}
+
+// A URL remembered from an earlier visit can expire. On a failed load, the newest signed URL seen for
+// this path takes over this element, up to twice, and the map as well. Fallback covers rotate
+// through the CDN mirrors instead, trying each one once. The return says whether another address
+// was put on the element.
+export function onImageError(e: Event): boolean {
+  const img = e.target as HTMLImageElement;
+  if (!img) return false;
+  const src = img.currentSrc || img.src;
+
+  const raw = coverPathForUrl(src);
+  if (raw) return retryFallbackCover(img, src, raw);
+  return retrySignedImage(img, src);
 }
 
 /**

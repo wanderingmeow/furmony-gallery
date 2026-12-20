@@ -172,6 +172,25 @@ describe("mergeListings (what the reader would see)", () => {
     expect(loaded!.map((l) => l.adoptId)).toEqual([1]);
   });
 
+  // A wrong-language cache never paints; identical rows then read as no change, so the cold
+  // screen still rewrites the table.
+  it("a cold screen rewrites the table even for identical rows", async () => {
+    const rows = [makeListing({ adoptId: 1, adoptName: "A" })];
+    await mod.saveListings(rows, "pa");
+    const r = await mod.mergeListings(
+      rows,
+      [{ ...rows[0] }],
+      "zh",
+      () => true,
+      {
+        coldScreen: true,
+      },
+    );
+    expect(r.changed).toBe(false);
+    expect((await mod.loadListings("zh"))!.map((l) => l.adoptId)).toEqual([1]);
+    expect(await mod.loadListings("pa")).toBeNull();
+  });
+
   it("a real change rewrites the table with the merged rows", async () => {
     const a = signed(1, "aaa");
     await mod.saveListings([a], "zh");
@@ -188,7 +207,9 @@ describe("mergeListings (what the reader would see)", () => {
     const a = signed(1, "aaa");
     const debut = signed(2, "bbb");
     await mod.saveListings([a, debut], "zh");
-    const r = await mod.mergeListings([a, debut], [a], "zh", () => true, false);
+    const r = await mod.mergeListings([a, debut], [a], "zh", () => true, {
+      complete: false,
+    });
     expect(r.updated.map((l) => l.adoptId)).toEqual([1]);
     const kept = await mod.loadListings("zh");
     expect(kept!.map((l) => l.adoptId)).toEqual([1, 2]);
@@ -198,7 +219,7 @@ describe("mergeListings (what the reader would see)", () => {
     const a = signed(1, "aaa");
     const debut = signed(2, "bbb");
     await mod.saveListings([a, debut], "zh");
-    await mod.mergeListings([a, debut], [a], "zh", () => true, true);
+    await mod.mergeListings([a, debut], [a], "zh", () => true);
     const after = await mod.loadListings("zh");
     expect(after!.map((l) => l.adoptId)).toEqual([1]);
   });

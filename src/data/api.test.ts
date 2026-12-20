@@ -3,7 +3,7 @@
 // copies are gitignored, hence the skip.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdoptListing } from "../model/types";
-import { LIST_PAGE_SIZE } from "./endpoints";
+import { LIST_PAGE_SIZE } from "./listingProviders";
 
 const fixtures = import.meta.glob("../../agent/*_sample.json");
 const haveFixtures = Object.keys(fixtures).length >= 2;
@@ -15,7 +15,12 @@ describe.skipIf(!haveFixtures)(
   () => {
     it("appends the 新作登场 rows onto the main list with no duplicate ids", async () => {
       const { fetchAllListings } = await import("./api");
-      const { rows, complete } = await fetchAllListings();
+      const { rows, complete } = await fetchAllListings(
+        undefined,
+        undefined,
+        undefined,
+        "official",
+      );
       // Both lists answer here, so this load is complete.
       expect(complete).toBe(true);
 
@@ -34,7 +39,12 @@ describe.skipIf(!haveTwFixtures)(
   () => {
     it("asks both lists in the language the load was given", async () => {
       const { fetchAllListings } = await import("./api");
-      const { rows } = await fetchAllListings(1, undefined, "zh_tw");
+      const { rows } = await fetchAllListings(
+        1,
+        undefined,
+        "zh_tw",
+        "official",
+      );
 
       // 2868 only comes from the 新作登场 list, which is the second request of the load
       expect(
@@ -48,6 +58,110 @@ describe.skipIf(!haveTwFixtures)(
     });
   },
 );
+
+describe.skipIf(!haveFixtures)(
+  "fetchAllListings reads the fallback shelf by default",
+  () => {
+    it("returns the shelf without duplicate ids", async () => {
+      const { fetchAllListings } = await import("./api");
+      const { rows, complete } = await fetchAllListings();
+      expect(complete, "the fallback shelf is complete").toBe(true);
+
+      const ids = rows.map((l: AdoptListing) => l.adoptId);
+      expect(new Set(ids).size, "ids are unique").toBe(ids.length);
+    });
+  },
+);
+
+describe("listing provider selection", () => {
+  it("uses the fallback provider by default", async () => {
+    const { LISTING_PROVIDER, listingUrls, listingRequestInit, seriesUrls } =
+      await import("./listingProviders");
+    expect(LISTING_PROVIDER, "default provider").toBe("fallback");
+    expect(listingUrls("fallback"), "fallback mirrors").toEqual([
+      "https://testingcf.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+      "https://gcore.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+      "https://fastly.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+      "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/listings.json",
+    ]);
+    expect(seriesUrls("fallback"), "fallback has no series").toEqual([]);
+    expect(
+      listingRequestInit(LISTING_PROVIDER, "zh"),
+      "fallback sends no official header",
+    ).toEqual({});
+  });
+
+  it("keeps the official provider available for an explicit switch", async () => {
+    const { listingRequestUrls, listingUrls, seriesUrls } =
+      await import("./listingProviders");
+    expect(listingUrls("official"), "official primary URL").toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list",
+    ]);
+    expect(seriesUrls("official"), "official series URL").toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list",
+    ]);
+    expect(
+      listingRequestUrls("official", "primary", LIST_PAGE_SIZE, 2),
+      "official primary page URL",
+    ).toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=2&pageSize=2000",
+    ]);
+    expect(
+      listingRequestUrls("official", "series", LIST_PAGE_SIZE, 1),
+      "official series page URL",
+    ).toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list?pageNum=1&pageSize=2000",
+    ]);
+    expect(
+      listingRequestUrls("official", "primary"),
+      "official without pageSize asks the API default",
+    ).toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=1",
+    ]);
+    expect(
+      listingRequestUrls("official", "primary", 100),
+      "custom pageSize is kept",
+    ).toEqual([
+      "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=1&pageSize=100",
+    ]);
+  });
+});
+
+describe("official provider failure handling", () => {
+  it("keeps the main list when the debut list fails", async () => {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, _init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("productSeries/list")) throw new Error("series down");
+        return new Response(
+          JSON.stringify({
+            code: 200,
+            total: 1,
+            rows: [{ adoptId: 1, paintersId: 1, productId: 1 }],
+          }),
+          { status: 200 },
+        );
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { fetchAllListings } = await import("./api");
+      const { rows, complete } = await fetchAllListings(
+        1,
+        undefined,
+        "xx",
+        "official",
+      );
+      expect(complete, "the load is a half answer").toBe(false);
+      expect(
+        rows.map((l) => l.adoptId),
+        "the main list stays",
+      ).toEqual([1]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 // The API's own order for these two lists is not fixed - see api.ts.
 describe("listAnswer", () => {

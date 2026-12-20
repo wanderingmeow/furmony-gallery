@@ -119,17 +119,20 @@ async function applyAnswer(
   cached: Cache | null,
 ): Promise<void> {
   const oldRows = rowsToMerge(listings(), cached);
+  // A wrong-language cache never paints, and its identical rows then read as "no change": the
+  // cold screen takes the answer anyway, and the saved copy learns this load's language.
+  const coldScreen = listings().length === 0;
   const { updated, changed } = await mergeListings(
     oldRows,
     answer.rows,
     load.apiLang,
     load.current,
-    answer.complete,
+    { complete: answer.complete, coldScreen },
   );
   if (!load.current()) return;
   // The words and the rows land in the same turn, which is the moment a name stops waiting.
   batch(() => {
-    if (changed) {
+    if (changed || coldScreen) {
       rememberWords(answer.rows, load.locale);
       setListings(pageRows(updated));
       // The notification diff. On a first visit oldRows is empty, so nothing is announced, and

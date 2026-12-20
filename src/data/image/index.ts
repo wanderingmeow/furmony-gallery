@@ -5,6 +5,7 @@ export { probeAvif } from "./avif";
 export { isTwimg, sizedUrl } from "./hosts";
 export {
   flushUrlMapOnExit,
+  imageKey,
   initImageUrlMap,
   onImageError,
   stableImageUrl,

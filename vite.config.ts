@@ -12,10 +12,6 @@ import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
 import solid from "vite-plugin-solid";
 import tailwindcss from "@tailwindcss/vite";
 import { bundleWorker } from "./workerBundle.ts";
-import { prefetchScript } from "./src/data/prefetch.ts";
-import { ENDPOINT_URL } from "./src/data/endpoints.ts";
-
-const ENDPOINTS = Object.keys(ENDPOINT_URL) as (keyof typeof ENDPOINT_URL)[];
 import { bootWatchScript } from "./src/bootWatch.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -151,7 +147,7 @@ function appSheet(): Plugin {
         const file = emittedCss(ctx.bundle ?? {}, "sheet");
         const href = hrefFor(base, file);
         this.info(`app sheet ${file} -> ${href}`);
-        // beside the prefetch script, ahead of everything that costs a request
+        // ahead of every other asset link
         return html.replace(
           /<meta charset[^>]*>/,
           (tag) => `${tag}\n    <link rel="preload" as="style" href="${href}" />
@@ -163,35 +159,19 @@ function appSheet(): Plugin {
   };
 }
 
-/**
- * Writes the two scripts the document runs itself into it, ahead of every link and script.
- *
- * The watchdog comes first: it reports the failures that would otherwise leave the spinner turning,
- * and a listener cannot hear a resource failure that happened before the listener was installed.
- *
- * The list requests follow. The app can only ask for them after its own code arrives from
- * github.io, while the same requests from the document start while the document is still arriving.
- * The app joins those, so the user waits once, and the slower the path to the scripts the more
- * this saves.
- *
- * A preconnect to the picture host does not help: the covers go out as a burst that opens its
- * sockets in parallel, and that host uses HTTP/1.1, where a preconnect warms one socket at a time.
- *
- * `warmList` is false for a build that answers from the local copies, which must not ask the API.
- */
-function inlineBootScripts(warmList = true): Plugin {
+/** Writes the watchdog script into the document, ahead of every link and script. */
+function inlineBootScripts(): Plugin {
   return {
     name: "inline-boot-scripts",
     apply: "build",
     transformIndexHtml: {
       order: "pre",
       handler(html) {
-        // They sit after the charset, so the parser reaches them as soon as the first bytes land. The
-        // replacement is a function, so nothing in either script acts as a match pattern.
+        // The script sits after the charset, so the parser reaches it as soon as the first bytes
+        // land. The replacement is a function, so the script content cannot act as a match pattern.
         return html.replace(
           /<meta charset[^>]*>/,
-          (tag) =>
-            `${tag}\n    <script>${bootWatchScript()}</script>\n    <script>${prefetchScript(warmList ? ENDPOINTS : [])}</script>`,
+          (tag) => `${tag}\n    <script>${bootWatchScript()}</script>`,
         );
       },
     },
@@ -422,7 +402,7 @@ export function buildConfig(mode: string): UserConfig {
       holdUntilWarm(),
       solid(),
       tailwindcss(),
-      inlineBootScripts(!mock),
+      inlineBootScripts(),
       inlineBootSheet(),
       appSheet(),
       serviceWorker(),

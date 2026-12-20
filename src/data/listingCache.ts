@@ -135,14 +135,18 @@ function untranslated(row: AdoptListing): AdoptListing {
  *
  * `stillCurrent` gates every write below: a load the page no longer waits on touches neither the
  * rows on screen nor the saved copy.
+ *
+ * `opts.complete` gates the save; `opts.coldScreen` rewrites the table even when nothing moved,
+ * for the cold-screen case described in listingsStore.
  */
 export async function mergeListings(
   old: AdoptListing[],
   newRows: AdoptListing[],
   lang: string,
   stillCurrent: () => boolean = () => true,
-  complete = true,
+  opts: { complete?: boolean; coldScreen?: boolean } = {},
 ): Promise<{ updated: AdoptListing[]; changed: boolean }> {
+  const { complete = true, coldScreen = false } = opts;
   if (!stillCurrent()) return { updated: old, changed: false };
   const shape = (l: AdoptListing): string => fingerprint(untranslated(l));
   const byId = new Map(
@@ -172,8 +176,9 @@ export async function mergeListings(
     updated.some((l, i) => l !== old[i]);
 
   // Saving clears the table and writes it again, so this runs only on a load that answered in full.
-  // Half an answer would drop rows from the saved copy and from every later visit.
-  if (changed && complete) {
+  // Half an answer would drop rows from the saved copy and from every later visit. `coldScreen`
+  // rewrites even when nothing moved: the screen is cold and the table carries another language.
+  if ((changed || coldScreen) && complete) {
     await saveListings(updated, lang);
   }
 

@@ -2,7 +2,7 @@
 // picture to show.
 import { createEffect, createSignal, on, type Accessor } from "solid-js";
 import type { XGallery, XStopped } from "../../stores/xReachStore";
-import { onImageError } from "../../data/image";
+import { imageKey, onImageError } from "../../data/image";
 
 export function usePictureMark(
   box: {
@@ -87,9 +87,12 @@ export function usePictureArrival(
       mark.arrived(picture(e).src);
     },
     onError: (e: Event): void => {
-      box.drawn(picture(e));
-      onImageError(e);
-      if (picture(e).src === mark.onScreen()) mark.failed(mark.onScreen());
+      const img = picture(e);
+      box.drawn(img);
+      // A swap schedules another try; a failure is reported only when no address is left and
+      // the element still carries the picture the square is asking for.
+      if (!onImageError(e) && imageKey(img.src) === imageKey(mark.onScreen()))
+        mark.failed(mark.onScreen());
     },
   };
 }

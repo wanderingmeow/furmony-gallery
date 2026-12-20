@@ -1,8 +1,7 @@
 // The four languages the app offers, and the code the furmony API uses for each.
 //
-// This file imports no Solid and touches no document: the language switcher, the list requests, and
-// the script the document pastes into `index.html` all need the answer, and the last one runs before
-// the app exists.
+// This file imports no Solid and touches no document: the language switcher and the list requests
+// both need the answer.
 //
 // The API codes are the site's own. Its switcher sends `Target-Language` with one of these four, and
 // every ordinary tag answers `{"msg":null,"code":500}`: `en`, `ja`, `zh-TW` and `zh-CN` all fail,
@@ -61,11 +60,7 @@ export function localeFromTag(tag: string): Locale | null {
   return null;
 }
 
-/**
- * The same rule, as an expression the document can run: `prefetch.ts` pastes this into the inline
- * script, and `localeFromTag` is the version the app runs. The two have to agree, or the first list
- * arrives in one language and the retry in another. `i18n.test.tsx` runs both over the same tags.
- */
+/** The same rule as `localeFromTag`, kept as an expression for tests and tooling. */
 export const DETECT_LOCALE_SCRIPT =
   `(function(t){t=(t||'').toLowerCase();` +
   `if(t.indexOf('zh')===0)return /tw|hant|hk|mo/.test(t)?'zh_tw':'zh';` +

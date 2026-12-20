@@ -79,6 +79,138 @@ describe("stableImageUrl (img_url_map)", () => {
   });
 });
 
+describe("fallback cover mirrors", () => {
+  const RAW = "covers/55.webp";
+  const FIRST =
+    "https://testingcf.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/covers/55.webp";
+
+  it("maps a relative cover to the first CDN mirror", () => {
+    expect(img.stableImageUrl(RAW), "the first mirror is used").toBe(FIRST);
+  });
+
+  it("keeps the official provider's covers as given", async () => {
+    const { coverCandidates } = await import("../listingProviders");
+    expect(
+      coverCandidates(RAW, "official"),
+      "official covers stay as given",
+    ).toEqual([RAW]);
+  });
+
+  it("builds the raw mirror with the repository path", async () => {
+    const { coverCandidates } = await import("../listingProviders");
+    const candidates = coverCandidates(RAW, "fallback");
+    expect(
+      candidates[candidates.length - 1],
+      "the raw mirror uses repo/branch, not repo@branch",
+    ).toBe(
+      "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/covers/55.webp",
+    );
+  });
+
+  it("rotates through every CDN mirror on error and then stops", async () => {
+    const { coverCandidates } = await import("../listingProviders");
+    const expected = coverCandidates(RAW, "fallback");
+    const el = {
+      src: img.stableImageUrl(RAW),
+      dataset: {},
+    } as unknown as HTMLImageElement;
+    const seen = [el.src];
+    while (img.onImageError({ target: el } as unknown as Event))
+      seen.push(el.src);
+    expect(seen, "every mirror is tried once").toEqual(expected);
+    expect(el.src, "the last mirror is left on the element").toBe(
+      expected[expected.length - 1],
+    );
+  });
+
+  it("updates the remembered address so a later read skips the failed host", () => {
+    const first = img.stableImageUrl(RAW);
+    const el = { src: first, dataset: {} } as unknown as HTMLImageElement;
+    expect(
+      img.onImageError({ target: el } as unknown as Event),
+      "the retry moved to the next mirror",
+    ).toBe(true);
+    expect(img.stableImageUrl(RAW), "the map remembers the retry target").toBe(
+      el.src,
+    );
+    expect(el.src, "the retry target differs from the first mirror").not.toBe(
+      first,
+    );
+  });
+
+  it("persists the rotated mirror for the next visit", async () => {
+    const el = {
+      src: img.stableImageUrl(RAW),
+      dataset: {},
+    } as unknown as HTMLImageElement;
+    img.onImageError({ target: el } as unknown as Event);
+    await flushOnExit();
+
+    vi.resetModules();
+    img = await import("./index");
+    await img.initImageUrlMap();
+    expect(
+      img.stableImageUrl(RAW),
+      "the saved mirror survives a module reset",
+    ).toBe(el.src);
+  });
+
+  it("starts the retry count again when the element shows a different cover", () => {
+    const el = {
+      src: img.stableImageUrl("covers/1.webp"),
+      dataset: {},
+    } as unknown as HTMLImageElement;
+    expect(
+      img.onImageError({ target: el } as unknown as Event),
+      "first retry on the first cover",
+    ).toBe(true);
+    expect(
+      img.onImageError({ target: el } as unknown as Event),
+      "second retry on the first cover",
+    ).toBe(true);
+    el.src = img.stableImageUrl("covers/2.webp")!;
+    expect(
+      img.onImageError({ target: el } as unknown as Event),
+      "the new cover starts its own retry count",
+    ).toBe(true);
+    expect(el.src, "the new cover is on the element").toContain(
+      "covers/2.webp",
+    );
+    expect(el.src, "the new cover starts at the first mirror").not.toContain(
+      "testingcf.jsdelivr.net",
+    );
+  });
+
+  it("leaves an official signed cover on its signed-address retry", () => {
+    const signed = "https://cdn.example/1.jpg?sig=old";
+    const el = {
+      src: img.stableImageUrl(signed),
+      dataset: {},
+    } as unknown as HTMLImageElement;
+    img.stableImageUrl("https://cdn.example/1.jpg?sig=new");
+    expect(
+      img.onImageError({ target: el } as unknown as Event),
+      "the signed retry swaps to the newer signature",
+    ).toBe(true);
+    expect(el.src, "the newer signature is on the element").toBe(
+      "https://cdn.example/1.jpg?sig=new",
+    );
+  });
+
+  it("compares mirror and signed addresses by picture identity", () => {
+    expect(
+      img.imageKey(
+        "https://gcore.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/covers/55.webp",
+      ),
+      "mirror hosts share the cover key",
+    ).toBe("covers/55.webp");
+    expect(
+      img.imageKey("https://cdn.example/1.jpg?sig=old"),
+      "signatures share the picture key",
+    ).toBe("https://cdn.example/1.jpg");
+  });
+});
+
 describe("flushUrlMapOnExit", () => {
   // Mobile Safari fires pagehide and often skips beforeunload, so both are registered and the
   // first one alone writes. A second write would put whatever the reader loaded in the last

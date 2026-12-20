@@ -24,7 +24,8 @@ vi.mock("./notificationStore", () => ({
   notifyListingChanges: (a: unknown, b: unknown) => notifyListingChanges(a, b),
 }));
 
-const { loadData, listings, loadError } = await import("./listingsStore");
+const { loadData, listings, loadError, dataReady } =
+  await import("./listingsStore");
 
 const row = (
   adoptId: number,
@@ -85,6 +86,16 @@ describe("loadData", () => {
     mergeListings.mockResolvedValue({ updated: [], changed: false });
     await loadData();
     expect(listings().map((l) => l.adoptId)).toEqual([2]);
+  });
+
+  // A wrong-language cache never paints and identical rows read as no change; the cold screen
+  // takes the answer anyway.
+  it("paints a cold screen when the merge sees no change", async () => {
+    readCache.mockResolvedValue({ rows: [listedRow], lang: "pa" });
+    mergeListings.mockResolvedValue({ updated: [listedRow], changed: false });
+    await loadData();
+    expect(listings().map((l) => l.adoptId)).toEqual([2]);
+    expect(dataReady()).toBe(true);
   });
 
   // A notification offers a page the reader could open, so a piece they cannot reach stays out of

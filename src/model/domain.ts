@@ -7,6 +7,7 @@ import type { AdoptListing } from "./types";
 import { stableImageUrl } from "../data/image/urlMap";
 import { tr } from "../i18n";
 import { listingPainterName } from "./translatedText";
+import { LISTINGS_FROM_MINI } from "../data/switches.ts";
 import {
   colorLabel,
   mysteryRaceLabel,
@@ -83,6 +84,9 @@ export function painterName(listing: AdoptListing): string | undefined {
 }
 
 export function painterAvatar(listing: AdoptListing): string | undefined {
+  // While the shelf comes from the mini, the studio's host is unreachable and the avatar
+  // picture would fail to load; the row keeps its empty face instead.
+  if (LISTINGS_FROM_MINI) return undefined;
   const url = listing.harmonyPainterVo?.avatarPhoto;
   return url ? stableImageUrl(url) : undefined;
 }

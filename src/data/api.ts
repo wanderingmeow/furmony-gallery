@@ -1,14 +1,17 @@
 // src/data/api.ts - fetching only. The local cache lives in listingCache.ts.
 import type { AdoptListing, AdoptListResponse } from "../model/types";
 import {
+  LISTING_PROVIDER,
   LIST_PAGE_SIZE,
-  listRequestInit,
-  listKey,
-  pageUrl,
-  type Endpoint,
-} from "./endpoints";
+  isListingResponse,
+  listingRequestInit,
+  listingRequestUrls,
+  providerPaginates,
+  seriesUrls,
+  type ListKind,
+  type ListingProvider,
+} from "./listingProviders";
 import { apiLanguage } from "../i18n/locale";
-import { takePrefetched } from "./prefetch";
 import { urlPath } from "./image";
 
 // No timeout: it would have to fit the slowest download, so shorter aborts loads that were about to succeed.
@@ -22,23 +25,18 @@ const RETRY_WAIT_MS = [400, 1200];
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// The dev server and any build made with `VITE_MOCK=1` read saved copies from agent/*.json instead of
-// the live site. Kept at this bottom layer so retrying and merging behave the same with the copies as
-// without them; a published build sets neither flag, so the branch and the copies leave together.
+// The dev server and any build made with `VITE_MOCK=1` read saved copies from agent/*.json.
+// Published builds use the selected listing provider.
 async function fetchPage(
-  endpoint: Endpoint,
+  kind: ListKind,
+  provider: ListingProvider,
   lang: string,
   pageSize?: number,
   pageNum = 1,
   signal?: AbortSignal,
 ): Promise<AdoptListResponse> {
-  const url = pageUrl(endpoint, pageSize, pageNum);
-
   if (import.meta.env.DEV || import.meta.env.VITE_MOCK) {
-    // The archive is kept once per language the API can answer in, so a language switch has
-    // something to land on with no network in the way. The file picked is the language this
-    // request was asked in. Chinese is the plain name, and the tests read that name too.
-    const base = endpoint === "primary" ? "listings_sample" : "series_sample";
+    const base = kind === "primary" ? "listings_sample" : "series_sample";
     const mockPath = `../../agent/${base}${lang === "zh" ? "" : `.${lang}`}.json`;
     const mockFiles = import.meta.glob<{ default: unknown }>([
       "../../agent/listings_sample.json",
@@ -52,18 +50,27 @@ async function fetchPage(
         (() => Promise<{ default: unknown }>) | undefined
       >
     )[mockPath];
-    if (loadMock) {
-      // A copy: the imported JSON is one object shared by every request, and a merge writes new
-      // words into the rows it holds.
+    if (loadMock)
       return structuredClone((await loadMock()).default) as AdoptListResponse;
-    }
   }
 
-  const res = await fetch(url, { ...listRequestInit(lang), signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data: AdoptListResponse = await res.json();
-  if (data.code !== 200) throw new Error(`API code ${data.code}`);
-  return data;
+  const urls = listingRequestUrls(provider, kind, pageSize, pageNum);
+  const init = listingRequestInit(provider, lang);
+  let lastErr: unknown;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { ...init, signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: unknown = await res.json();
+      if (!isListingResponse(data)) throw new Error("invalid listing response");
+      return data;
+    } catch (e) {
+      // A cancelled request is not a mirror failure, and the retry loop handles it.
+      if (signal?.aborted) throw e;
+      lastErr = e;
+    }
+  }
+  throw new Error("no listing provider answered", { cause: lastErr });
 }
 
 function byKey<T>(key: (v: T) => number | string) {
@@ -100,26 +107,27 @@ export function missingPages(
   return pages;
 }
 
-// The API sends only 10 rows unless the request sets pageSize, so every request states its size.
-// `lang` runs through a whole load: pages the user scrolls side by side have to be in one language.
 async function fetchList(
-  endpoint: Endpoint,
+  kind: ListKind,
+  provider: ListingProvider,
   lang: string,
   signal?: AbortSignal,
 ): Promise<AdoptListing[]> {
-  // The document can start this request before the app exists, so the answer can already be in
-  // flight here.
-  const started = (await takePrefetched(listKey(endpoint))) as
-    AdoptListResponse | null | undefined;
-  const first =
-    started?.code === 200 && Array.isArray(started.rows)
-      ? started
-      : await fetchPage(endpoint, lang, LIST_PAGE_SIZE, 1, signal);
+  const first = await fetchPage(
+    kind,
+    provider,
+    lang,
+    LIST_PAGE_SIZE,
+    1,
+    signal,
+  );
   const pages = [first];
-  for (const pageNum of missingPages(first.total)) {
-    pages.push(
-      await fetchPage(endpoint, lang, LIST_PAGE_SIZE, pageNum, signal),
-    );
+  if (providerPaginates(provider)) {
+    for (const pageNum of missingPages(first.total)) {
+      pages.push(
+        await fetchPage(kind, provider, lang, LIST_PAGE_SIZE, pageNum, signal),
+      );
+    }
   }
   return pages.flatMap((page) => page.rows).map(sortColorsAndPictures);
 }
@@ -144,15 +152,6 @@ export async function withRetry<T>(
   throw lastErr;
 }
 
-// Main row wins if the two lists ever overlap: the main list is what the site keeps updated.
-function addDebutRows(
-  mainRows: AdoptListing[],
-  debutRows: AdoptListing[],
-): AdoptListing[] {
-  const mainIds = new Set(mainRows.map((l) => l.adoptId));
-  return [...mainRows, ...debutRows.filter((l) => !mainIds.has(l.adoptId))];
-}
-
 /** What a load brought back: the rows, and whether every list answered. A list can be empty because
  *  the site is empty, and that is worth merging. A list that never answered is a fact about the
  *  request, and it does not show which rows are missing. */
@@ -174,16 +173,39 @@ export async function listAnswer<T>(
   }
 }
 
-// Which list may go missing: the debut list adds a few rows to the page, so its failure is ignored
-// and recorded in the answer. The main list is the page, so its failure throws, and the store shows
-// the dialog.
+// Main row wins if the two lists ever overlap: the main list is what the site keeps updated.
+function addDebutRows(
+  mainRows: AdoptListing[],
+  debutRows: AdoptListing[],
+): AdoptListing[] {
+  const mainIds = new Set(mainRows.map((l) => l.adoptId));
+  return [...mainRows, ...debutRows.filter((l) => !mainIds.has(l.adoptId))];
+}
+
+// The fallback file already holds the merged shelf. The official provider keeps the debut list
+// separate, and a failed debut request leaves the main list on screen.
 export async function fetchAllListings(
   attempts = ATTEMPTS_PER_LIST,
   signal?: AbortSignal,
   lang = apiLanguage(),
+  provider: ListingProvider = LISTING_PROVIDER,
 ): Promise<ListAnswer<AdoptListing>> {
+  if (seriesUrls(provider).length === 0) {
+    const rows = await withRetry(
+      attempts,
+      (s) => fetchList("primary", provider, lang, s),
+      signal,
+    );
+    return { rows, complete: true };
+  }
+
   const seriesPromise = listAnswer(
-    () => withRetry(attempts, (s) => fetchList("series", lang, s), signal),
+    () =>
+      withRetry(
+        attempts,
+        (s) => fetchList("series", provider, lang, s),
+        signal,
+      ),
     (e) =>
       console.warn(
         "[api] new-works list failed; this load is half an answer",
@@ -192,7 +214,7 @@ export async function fetchAllListings(
   );
   const mainRows = await withRetry(
     attempts,
-    (s) => fetchList("primary", lang, s),
+    (s) => fetchList("primary", provider, lang, s),
     signal,
   );
   const series = await seriesPromise;
