@@ -108,6 +108,10 @@ export async function translateProse(
   if (hit !== undefined) return remember(key, hit);
 
   const paragraphs = text.split("\n");
+  // The endpoint rejects an empty string element; a blank line is restored after the answer
+  // instead of being sent out.
+  const nonEmpty = paragraphs.filter((line) => line !== "");
+  if (nonEmpty.length === 0) return remember(key, text);
   const giveUp = new AbortController();
   const timer = setTimeout(() => giveUp.abort(), PATIENCE_MS);
   if (signal?.aborted) giveUp.abort();
@@ -124,7 +128,7 @@ export async function translateProse(
       signal: giveUp.signal,
       body: JSON.stringify([
         [
-          paragraphs.map((line) => line.replace(/[&<>]/g, (ch) => ESCAPE[ch])),
+          nonEmpty.map((line) => line.replace(/[&<>]/g, (ch) => ESCAPE[ch])),
           "auto",
           target,
         ],
@@ -140,13 +144,17 @@ export async function translateProse(
     clearTimeout(timer);
   }
   const lines = Array.isArray(parsed) ? (parsed as unknown[])[0] : undefined;
-  if (!Array.isArray(lines) || lines.length !== paragraphs.length) {
+  if (!Array.isArray(lines) || lines.length !== nonEmpty.length) {
     throw new Error("translate: the answer is missing a paragraph");
   }
+  let at = 0;
+  const restored = paragraphs.map((line) =>
+    line === "" ? "" : (lines[at++] as string),
+  );
   return remember(
     key,
-    lines
-      .map((line: string) =>
+    restored
+      .map((line) =>
         spaceAfterPunctuation(
           line.replace(ENTITIES, (entity) => UNESCAPE[entity] ?? entity),
         ),

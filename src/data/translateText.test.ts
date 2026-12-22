@@ -49,14 +49,27 @@ describe("translateProse", () => {
     expect(out).toBe("第一行\n第二行\n第三行");
   });
 
-  it("sends one section per paragraph, whole", async () => {
+  it("sends only non-empty paragraphs and keeps the blank line on the way back", async () => {
     reply = (sections) => sections;
-    await mod.translateProse("第一段。\n\n第三段。", "ja");
-    expect(sent[0].sections, "a paragraph goes as it is written").toEqual([
+    const out = await mod.translateProse("第一段。\n\n第三段。", "ja");
+    expect(sent[0].sections, "blank lines are not sent").toEqual([
       "第一段。",
-      "",
       "第三段。",
     ]);
+    expect(out).toBe("第一段。\n\n第三段。");
+  });
+
+  it("never sends an empty string to the endpoint", async () => {
+    reply = (sections) => sections;
+    const out = await mod.translateProse("A\n\nB\n\n\nC", "en");
+    expect(sent[0].sections).toEqual(["A", "B", "C"]);
+    expect(out).toBe("A\n\nB\n\n\nC");
+  });
+
+  it("does not send a request for text with no non-empty paragraphs", async () => {
+    const out = await mod.translateProse("\n\n", "en");
+    expect(sent).toHaveLength(0);
+    expect(out).toBe("\n\n");
   });
 
   it("puts a space where the endpoint copied the Chinese spacing", async () => {
