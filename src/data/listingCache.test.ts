@@ -2,6 +2,13 @@
 // fake-indexeddb provides a real-ish IndexedDB; localStorage comes from the testSetup shim.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdoptListing } from "../model/types";
+import {
+  LANG_KEY,
+  LISTINGS_STORE,
+  ORDER_KEY,
+  SOURCE_KEY,
+  putMany,
+} from "./idb";
 
 type CacheModule = typeof import("./listingCache");
 
@@ -52,6 +59,52 @@ describe("listings cache (adoptId-keyed table + order record)", () => {
     await mod.saveListings([makeListing({ adoptId: 1 })], "zh");
     await mod.clearListings();
     expect(await mod.loadListings("zh")).toBeNull();
+  });
+
+  it("keeps the source with the rows and refuses another studio's cache", async () => {
+    await mod.saveListings([makeListing({ adoptId: 7 })], "zh", "starfire");
+    expect(await mod.loadListings("zh", "starfire")).toHaveLength(1);
+    expect(await mod.loadListings("zh", "furmony")).toBeNull();
+    expect((await mod.readCache())?.source).toBe("starfire");
+  });
+
+  it("cacheMatches checks the studio and only requires the language when asked", () => {
+    const cache = { rows: [], lang: "zh", source: "furmony" as const };
+    expect(mod.cacheMatches(cache, "zh", "furmony", true)).toBe(true);
+    expect(mod.cacheMatches(cache, "us", "furmony", true)).toBe(false);
+    expect(mod.cacheMatches(cache, "us", "furmony", false)).toBe(true);
+    expect(mod.cacheMatches(cache, "zh", "starfire", true)).toBe(false);
+    expect(mod.cacheHasSource(cache, "furmony")).toBe(true);
+    expect(mod.cacheHasSource(null, "furmony")).toBe(false);
+  });
+
+  it("reads a cache written before the source was recorded as Furmony", async () => {
+    await putMany(LISTINGS_STORE, [
+      [1, makeListing({ adoptId: 1 })],
+      [ORDER_KEY, [1]],
+      [LANG_KEY, "zh"],
+    ]);
+    expect((await mod.readCache())?.source).toBe("furmony");
+  });
+
+  it("ignores a cache that names an unknown studio", async () => {
+    await putMany(LISTINGS_STORE, [
+      [1, makeListing({ adoptId: 1 })],
+      [ORDER_KEY, [1]],
+      [LANG_KEY, "zh"],
+      [SOURCE_KEY, "other"],
+    ]);
+    expect(await mod.readCache()).toBeNull();
+  });
+
+  it("ignores a cache whose source name is inherited from the prototype chain", async () => {
+    await putMany(LISTINGS_STORE, [
+      [1, makeListing({ adoptId: 1 })],
+      [ORDER_KEY, [1]],
+      [LANG_KEY, "zh"],
+      [SOURCE_KEY, "toString"],
+    ]);
+    expect(await mod.readCache()).toBeNull();
   });
 });
 

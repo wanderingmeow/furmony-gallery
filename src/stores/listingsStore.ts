@@ -1,14 +1,25 @@
 // src/stores/listingsStore.ts - listings, loading state, and the load itself.
 import { apiLanguage, requestedLocale, tr } from "../i18n";
-import type { Locale } from "../i18n";
 import { batch, createSignal } from "solid-js";
-import type { AdoptListing } from "../model/types";
-import { mergeListings, readCache, type Cache } from "../data/listingCache";
+import type { AdoptListing, ListingSource } from "../model/types";
+import {
+  cacheHasSource,
+  cacheMatches,
+  mergeListings,
+  readCache,
+  type Cache,
+} from "../data/listingCache";
 import { fetchAllListings, type ListAnswer } from "../data/api";
+import {
+  providerForMode,
+  providerHasLanguages,
+  sourceForProvider,
+} from "../data/listingProviders";
 import { isSelfCommission } from "../model/domain";
 import { rememberWords } from "../model/translatedText";
 import { cleanStaleWishlist } from "./wishlistStore";
 import { notifyListingChanges } from "./notificationStore";
+import { rebellionMode } from "./displayStore";
 
 export const [listings, setListings] = createSignal<AdoptListing[]>([]);
 
@@ -53,13 +64,15 @@ const pageRows = (rows: AdoptListing[]): AdoptListing[] =>
  */
 interface Load {
   apiLang: string;
-  locale: Locale;
   controller: AbortController;
   /** False once a newer load has taken the screen. */
   current(): boolean;
 }
 
 let active: Load | null = null;
+/** The studio whose rows are on screen now, so a source switch never merges the old rows into the
+ *  new answer. */
+let screenSource: ListingSource | null = null;
 
 /** Take the screen from whatever load held it, and call that one off: an answer that arrives
  *  afterwards belongs to a question nobody is asking. */
@@ -67,7 +80,6 @@ function beginLoad(): Load {
   active?.controller.abort();
   const load: Load = {
     apiLang: apiLanguage(),
-    locale: requestedLocale(),
     controller: new AbortController(),
     current: () => active === load,
   };
@@ -76,20 +88,30 @@ function beginLoad(): Load {
 }
 
 /** The saved rows go up first: an IndexedDB read is quick, and a page that waits on the network
- *  shows a blank. A cache kept in another language holds the wrong words, so it never paints; the
- *  fetch still merges into the rows it left on screen. */
-function showCache(cache: Cache | null, apiLang: string): void {
-  if (!cache || cache.lang !== apiLang) return;
+ *  shows a blank. For a provider that answers in languages, a cache kept in another language holds
+ *  the wrong words and never paints; the fetch still merges into the rows it left on screen. */
+function showCache(
+  cache: Cache | null,
+  apiLang: string,
+  source: ListingSource,
+  requireLang: boolean,
+): void {
+  if (!cacheMatches(cache, apiLang, source, requireLang)) return;
   setListings(pageRows(cache.rows));
   setDataReady(true);
 }
 
 /** The dialog's lines, and what to leave under them. Rows from the last successful request are
- *  still on screen, so this request was a refresh. On a cold start the saved rows go up even when
- *  the cache holds them in another language: a page of pictures beats an error line. Rows left
- *  without an answer keep the names in the language before it, which is what `wordsPending`
- *  holds placeholders for. */
-async function showFailure(e: unknown): Promise<void> {
+ *  still on screen, so this request was a refresh. On a cold start the saved rows go up when they
+ *  match this load's studio and language requirement; a cache that cannot paint leaves the error
+ *  line instead. Rows left without an answer keep the names in the language before it, which is
+ *  what `wordsPending` holds placeholders for. */
+async function showFailure(
+  e: unknown,
+  source: ListingSource,
+  apiLang: string,
+  requireLang: boolean,
+): Promise<void> {
   console.error("[api] fetch failed after retries", e);
   setRequest("failed");
   if (listings().length > 0) {
@@ -98,7 +120,10 @@ async function showFailure(e: unknown): Promise<void> {
     return;
   }
   const fallback = await readCache();
-  if (fallback && fallback.rows.length > 0) {
+  if (
+    cacheMatches(fallback, apiLang, source, requireLang) &&
+    fallback.rows.length > 0
+  ) {
     setListings(pageRows(fallback.rows));
     setDataReady(true);
   } else {
@@ -111,29 +136,38 @@ async function showFailure(e: unknown): Promise<void> {
 const rowsToMerge = (
   onScreen: AdoptListing[],
   cached: Cache | null,
-): AdoptListing[] => (onScreen.length > 0 ? onScreen : (cached?.rows ?? []));
+  source: ListingSource,
+): AdoptListing[] =>
+  onScreen.length > 0
+    ? onScreen
+    : cacheHasSource(cached, source)
+      ? cached.rows
+      : [];
 
 async function applyAnswer(
   load: Load,
   answer: ListAnswer<AdoptListing>,
   cached: Cache | null,
+  source: ListingSource,
+  sourceChanged: boolean,
 ): Promise<void> {
-  const oldRows = rowsToMerge(listings(), cached);
-  // A wrong-language cache never paints, and its identical rows then read as "no change": the
-  // cold screen takes the answer anyway, and the saved copy learns this load's language.
+  const oldRows = rowsToMerge(listings(), cached, source);
+  // For a provider that answers in languages, a wrong-language cache never paints, and its
+  // identical rows then read as "no change": the cold screen takes the answer anyway, and the
+  // saved copy learns this load's language.
   const coldScreen = listings().length === 0;
   const { updated, changed } = await mergeListings(
     oldRows,
     answer.rows,
     load.apiLang,
     load.current,
-    { complete: answer.complete, coldScreen },
+    { complete: answer.complete, coldScreen, source },
   );
   if (!load.current()) return;
   // The words and the rows land in the same turn, which is the moment a name stops waiting.
   batch(() => {
     if (changed || coldScreen) {
-      rememberWords(answer.rows, load.locale);
+      rememberWords(answer.rows, requestedLocale());
       setListings(pageRows(updated));
       // The notification diff. On a first visit oldRows is empty, so nothing is announced, and
       // that doubles as the "have we visited before" check: no extra flag is needed.
@@ -142,19 +176,30 @@ async function applyAnswer(
     setDataReady(true);
   });
   // Hearts are pruned only by a full answer. A half answer shows the dialog instead, and the rows
-  // it left out stay starred.
-  if (answer.complete)
-    cleanStaleWishlist(new Set(updated.map((l) => l.adoptId)));
-  else setLoadError(listFailed());
+  // it left out stay starred. A source switch leaves the saved hearts alone: they belong to the
+  // shelf the reader was on, not to the new studio's ids.
+  if (answer.complete) {
+    if (!sourceChanged)
+      cleanStaleWishlist(new Set(updated.map((l) => l.adoptId)));
+  } else setLoadError(listFailed());
   setRequest("idle");
 }
 
 export async function loadData(): Promise<void> {
   const load = beginLoad();
+  const provider = providerForMode(rebellionMode());
+  const source: ListingSource = sourceForProvider(provider);
+  const requireLang = providerHasLanguages(provider);
+  const sourceChanged = screenSource !== source;
+  if (sourceChanged) {
+    screenSource = source;
+    setListings([]);
+    setDataReady(false);
+  }
 
   const cache = await readCache();
   if (!load.current()) return;
-  showCache(cache, load.apiLang);
+  showCache(cache, load.apiLang, source, requireLang);
 
   setRequest("running");
   setLoadError(null);
@@ -165,14 +210,15 @@ export async function loadData(): Promise<void> {
       undefined,
       load.controller.signal,
       load.apiLang,
+      provider,
     );
   } catch (e) {
     // A load a newer one replaced, or a request this one cancelled, is not a fetch failure.
     if (!load.current()) return;
-    await showFailure(e);
+    await showFailure(e, source, load.apiLang, requireLang);
     return;
   }
 
   if (!load.current()) return;
-  await applyAnswer(load, answer, cache);
+  await applyAnswer(load, answer, cache, source, sourceChanged);
 }

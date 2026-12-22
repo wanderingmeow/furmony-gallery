@@ -6,12 +6,21 @@ import { SettingsPanel } from "./SettingsPanel";
 import { tr } from "../../i18n";
 
 const calls = vi.hoisted(() => [] as string[]);
+const flags = vi.hoisted(() => ({ rebellion: false, unlocked: true }));
 
-vi.mock("../../stores/displayStore", () => ({
-  priceMode: () => "once",
-  setPriceMode: (v: string) => calls.push(`price:${v}`),
-  setSemanticSearch: (v: boolean) => calls.push(`semantic:${v}`),
-}));
+vi.mock("../../stores/displayStore", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../stores/displayStore")>();
+  return {
+    ...actual,
+    priceMode: () => "once",
+    setPriceMode: (v: string) => calls.push(`price:${v}`),
+    setSemanticSearch: (v: boolean) => calls.push(`semantic:${v}`),
+    rebellionMode: () => flags.rebellion,
+    rebellionUnlocked: () => flags.unlocked,
+    setRebellionMode: (v: boolean) => calls.push(`rebellion:${v}`),
+  };
+});
 vi.mock("../../stores/semanticStore", () => ({
   searchConfigured: true,
   semanticActive: () => false,
@@ -105,6 +114,8 @@ afterEach(() => {
   dispose?.();
   host?.remove();
   calls.length = 0;
+  flags.rebellion = false;
+  flags.unlocked = true;
   silenced = false;
   saved = [];
   push = state({ hidden: false, on: false, line: "", busy: false });
@@ -113,10 +124,10 @@ afterEach(() => {
 });
 
 describe("SettingsPanel", () => {
-  it("reads top to bottom: price display, search switch, language", () => {
+  it("reads top to bottom: price display, search switch, language, rebellion", () => {
     draw();
     const text = host.textContent ?? "";
-    const at = ["价格显示", "设定搜索增强", "界面语言"].map((s) =>
+    const at = ["价格显示", "设定搜索增强", "界面语言", "叛变模式"].map((s) =>
       text.indexOf(s),
     );
     expect(at.every((i) => i >= 0)).toBe(true);
@@ -155,6 +166,30 @@ describe("SettingsPanel", () => {
     draw();
     switchRow("设定搜索增强").click();
     expect(calls).toEqual(["semantic:true"]);
+  });
+
+  it("hides the rebellion switch until the query unlock is remembered", () => {
+    flags.unlocked = false;
+    draw();
+    expect(host.textContent).not.toContain(tr("filter.rebellion"));
+  });
+
+  it("shows the 12-month installment option when rebellion mode is off", () => {
+    draw();
+    expect(host.textContent).toContain(tr("price.installment"));
+  });
+
+  it("hides the 12-month installment option in rebellion mode", () => {
+    flags.rebellion = true;
+    draw();
+    expect(host.textContent).not.toContain(tr("price.installment"));
+    expect(host.textContent).toContain(tr("price.once"));
+  });
+
+  it("the 叛变模式 switch writes to the display store", () => {
+    draw();
+    switchRow("叛变模式").click();
+    expect(calls).toEqual(["rebellion:true"]);
   });
 
   it("leaves the notification row out when this build cannot be asked", () => {

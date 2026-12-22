@@ -1,10 +1,17 @@
 // The listing providers. The official site is offline, so `fallback` is the provider used by
 // default. There is no provider probe and no automatic switch between providers.
-import type { AdoptListResponse } from "../model/types";
+import type {
+  AdoptListing,
+  AdoptListResponse,
+  ListingSource,
+} from "../model/types";
+import { mapStarfireListing } from "./starfire";
+import { SOURCE_FURMONY, SOURCE_STARFIRE } from "../model/listingSources";
 
 const OFFICIAL = "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list";
 const OFFICIAL_SERIES =
   "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list";
+const STARFIRE = "https://fur-starfire.com/prod-api/cshop/shop/list";
 const REPO = "wanderingmeow/furmony-gallery";
 const BRANCH = "static";
 
@@ -26,39 +33,100 @@ const mirrorBase = (host: string): string =>
 const mirrorFile = (host: string, path: string): string =>
   `${mirrorBase(host)}${path}`;
 
+export type ProviderEndpointGroup = {
+  readonly urls: readonly string[];
+  readonly mock?: string;
+};
+
+export type ProviderRowAdapter = (rows: readonly unknown[]) => AdoptListing[];
+
+interface ProviderConfig {
+  readonly source: ListingSource;
+  readonly endpointGroups: readonly ProviderEndpointGroup[];
+  readonly paginates: boolean;
+  readonly hasLanguages: boolean;
+  readonly requestInit: (lang: string) => RequestInit;
+  readonly adaptRows?: ProviderRowAdapter;
+}
+
+// Each provider holds one endpoint group per independent list. Official's listing and series
+// endpoints are peer groups; a fallback group is the mirrors for the one static shelf; Starfire
+// has one shop endpoint. Every group is fetched and its rows merged by id.
 export const LISTING_PROVIDERS = {
   official: {
-    urls: [OFFICIAL],
-    seriesUrls: [OFFICIAL_SERIES],
+    source: SOURCE_FURMONY,
+    endpointGroups: [
+      { urls: [OFFICIAL], mock: "listings_sample" },
+      { urls: [OFFICIAL_SERIES], mock: "series_sample" },
+    ],
     paginates: true,
+    hasLanguages: true,
+    requestInit: (lang: string): RequestInit => ({
+      referrerPolicy: "no-referrer",
+      headers: { "Target-Language": lang },
+    }),
+    adaptRows: undefined,
   },
   fallback: {
-    urls: MIRROR_HOSTS.map((host) => mirrorFile(host, "listings.json")),
-    seriesUrls: [],
+    source: SOURCE_FURMONY,
+    endpointGroups: [
+      {
+        urls: MIRROR_HOSTS.map((host) => mirrorFile(host, "listings.json")),
+        mock: "listings_sample",
+      },
+    ],
     paginates: false,
+    hasLanguages: false,
+    requestInit: () => ({}),
+    adaptRows: undefined,
   },
-} as const;
+  starfire: {
+    source: SOURCE_STARFIRE,
+    endpointGroups: [{ urls: [STARFIRE] }],
+    paginates: true,
+    hasLanguages: false,
+    requestInit: () => ({ referrerPolicy: "no-referrer" }),
+    adaptRows: (rows) => rows.map((row) => mapStarfireListing(row)),
+  },
+} as const satisfies Record<string, ProviderConfig>;
 
 export type ListingProvider = keyof typeof LISTING_PROVIDERS;
-export type ListKind = "primary" | "series";
 
 /** The provider selected by the application. Set this to `official` only after an explicit decision. */
 export const LISTING_PROVIDER: ListingProvider = "fallback";
 
-export function listingUrls(
-  provider: ListingProvider = LISTING_PROVIDER,
-): readonly string[] {
-  return LISTING_PROVIDERS[provider].urls;
+export function providerForMode(rebellion: boolean): ListingProvider {
+  return rebellion ? "starfire" : LISTING_PROVIDER;
 }
 
-export function seriesUrls(
+export function sourceForProvider(provider: ListingProvider): ListingSource {
+  return LISTING_PROVIDERS[provider].source;
+}
+
+export function sourceForMode(rebellion: boolean): ListingSource {
+  return sourceForProvider(providerForMode(rebellion));
+}
+
+export function listingEndpointGroups(
   provider: ListingProvider = LISTING_PROVIDER,
-): readonly string[] {
-  return LISTING_PROVIDERS[provider].seriesUrls;
+): readonly ProviderEndpointGroup[] {
+  return LISTING_PROVIDERS[provider].endpointGroups;
 }
 
 export function providerPaginates(provider: ListingProvider): boolean {
   return LISTING_PROVIDERS[provider].paginates;
+}
+
+/** Only the official studio endpoint answers in the language the request asks for; the fallback
+ *  file and Starfire's shop are language-neutral. */
+export function providerHasLanguages(provider: ListingProvider): boolean {
+  return LISTING_PROVIDERS[provider].hasLanguages;
+}
+
+export function providerRowAdapter(
+  provider: ListingProvider,
+): ProviderRowAdapter | undefined {
+  return LISTING_PROVIDERS[provider].adaptRows;
 }
 
 const pageUrl = (base: string, pageSize?: number, pageNum = 1): string => {
@@ -67,29 +135,22 @@ const pageUrl = (base: string, pageSize?: number, pageNum = 1): string => {
   return `${base}?${qs}`;
 };
 
-export function listingRequestUrls(
-  provider: ListingProvider,
-  kind: ListKind,
+export function endpointRequestUrls(
+  group: readonly string[],
+  paginates: boolean,
   pageSize?: number,
   pageNum = 1,
 ): readonly string[] {
-  const baseUrls =
-    kind === "primary" ? listingUrls(provider) : seriesUrls(provider);
-  return providerPaginates(provider)
-    ? baseUrls.map((url) => pageUrl(url, pageSize, pageNum))
-    : baseUrls;
+  return paginates
+    ? group.map((url) => pageUrl(url, pageSize, pageNum))
+    : group;
 }
 
 export function listingRequestInit(
   provider: ListingProvider,
   targetLanguage: string,
 ): RequestInit {
-  // The fallback provider serves one static JSON file and does not use the official API header.
-  if (provider !== "official") return {};
-  return {
-    referrerPolicy: "no-referrer",
-    headers: { "Target-Language": targetLanguage },
-  };
+  return LISTING_PROVIDERS[provider].requestInit(targetLanguage);
 }
 
 export function isListingResponse(value: unknown): value is AdoptListResponse {

@@ -17,6 +17,7 @@ import type { AdoptListing } from "../../model/types";
 import { listings } from "../../stores/listingsStore";
 import { loadRelated, related, relatedLoaded } from "../../stores/relatedStore";
 import {
+  rebellionMode,
   relatedOnlyUnlocked,
   setRelatedOnlyUnlocked,
 } from "../../stores/displayStore";
@@ -40,7 +41,7 @@ import {
   THUMB_ASPECT,
 } from "../../draw/layout";
 import { pointerProgress, scrollThumb, type Thumb } from "../../draw/scrollbar";
-import { shownStatus } from "../../model/domain";
+import { listingIdLabel, shownStatus } from "../../model/domain";
 import { LockedIcon } from "../ui/LockedIcon";
 import { SkelText } from "../ui/SkelText";
 import { onImageError, sizedUrl, stableImageUrl } from "../../data/image";
@@ -60,12 +61,14 @@ export function RelatedRow(props: { item: AdoptListing; shape: Shape }) {
 
   createEffect(
     on(adoptId, (id) => {
-      if (id) void loadRelated();
+      if (id && !rebellionMode()) void loadRelated();
     }),
   );
 
   const allNeighbors = createMemo(() =>
-    resolveRelated(relatedIds(related(), adoptId()), listings()),
+    rebellionMode()
+      ? []
+      : resolveRelated(relatedIds(related(), adoptId()), listings()),
   );
   const items = createMemo(() =>
     relatedOnlyUnlocked()
@@ -87,7 +90,7 @@ export function RelatedRow(props: { item: AdoptListing; shape: Shape }) {
   const loading = () => !relatedLoaded() || relatedSkeleton();
 
   return (
-    <Show when={allNeighbors().length > 0 || loading()}>
+    <Show when={!rebellionMode() && (allNeighbors().length > 0 || loading())}>
       <section class="mt-4" aria-label={tr("related.title")}>
         <div class="flex items-center gap-2">
           <h2 class="text-base font-semibold">{tr("related.title")}</h2>
@@ -461,7 +464,7 @@ function Card(props: {
       onClick={() => props.onOpen(l.adoptId)}
       aria-label={tr(
         "related.open",
-        l.adoptId,
+        listingIdLabel(l),
         wordsPending()
           ? tr("common.listing")
           : (listingName(l) ?? tr("common.listing")),
@@ -506,7 +509,7 @@ function Card(props: {
               (listingName(l) ?? tr("common.unknown"))
             )}
           </span>
-          <span class="text-xs text-faint shrink-0">#{l.adoptId}</span>
+          <span class="text-xs text-faint shrink-0">{listingIdLabel(l)}</span>
           <Show when={locked}>
             {/* An icon has no baseline: the row aligns to the baseline, so this one centers. */}
             <LockedIcon class="ml-auto shrink-0 self-center" size="12px" />

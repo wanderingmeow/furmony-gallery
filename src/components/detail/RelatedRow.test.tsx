@@ -10,8 +10,9 @@ import { RelatedRow } from "./RelatedRow";
 const { navigate, listings, first, neighbors, table } = vi.hoisted(() => {
   const neighbors = [2, 3, 4, 5];
   const table = { ids: neighbors };
-  const listings = [1, ...neighbors].map((id) => ({
+  const listings = [1, ...neighbors, 6].map((id) => ({
     adoptId: id,
+    fid: id === 6 ? "FID.000108" : undefined,
     adoptName: `设定 ${id}`,
     paintersId: 1,
     productId: 1,
@@ -35,6 +36,7 @@ vi.mock("../../stores/relatedStore", () => ({
   loadRelated: () => Promise.resolve(),
 }));
 vi.mock("../../stores/displayStore", () => ({
+  rebellionMode: () => false,
   relatedOnlyUnlocked: () => false,
   setRelatedOnlyUnlocked: () => {},
 }));
@@ -77,6 +79,16 @@ describe("tapping a related card", () => {
   it("shows one card per neighbor", () => {
     mount();
     expect(neighbors.every((id) => card(id))).toBe(true);
+  });
+
+  it("uses the FID digits on a related card", () => {
+    table.ids = [6];
+    mount();
+    const button = host.querySelector<HTMLElement>(
+      `button[aria-label^="看 #108 "]`,
+    );
+    expect(button).toBeTruthy();
+    expect(button?.textContent).toContain("#108");
   });
 
   it("pushes an entry naming the listing it came from", () => {

@@ -4,10 +4,11 @@
 // Only depends on the image-URL service (image.ts); it never touches the listings cache
 // or network layer, so domain logic stays off infrastructure.
 import type { AdoptListing } from "./types";
+import { sourceMeta } from "./listingSources";
+import { mapStarfireSpecies } from "./starfireSpecies";
 import { stableImageUrl } from "../data/image/urlMap";
 import { tr } from "../i18n";
 import { listingPainterName } from "./translatedText";
-import { LISTINGS_FROM_MINI } from "../data/switches.ts";
 import {
   colorLabel,
   mysteryRaceLabel,
@@ -16,7 +17,7 @@ import {
 } from "../i18n/glossary";
 
 // Static race-name dictionary (mirrors Swift raceNamesMap)
-const RACE_NAMES: Record<number, string> = {
+export const RACE_NAMES: Record<number, string> = {
   1: "狼",
   2: "龙",
   3: "羊",
@@ -72,10 +73,27 @@ export const raceDisplay = (listing: AdoptListing): string | undefined => {
 /** A listing that came with no species is counted as 神秘生物: the chart bars and the 物种 filter
  *  both hand it to that species, which is why a bar and a pick cover the same listings. Its own card
  *  shows no tag, so those two read `raceName` and `raceDisplay` instead. */
+// The species a filter and a stats bar read: Starfire's official tag is folded into a Furmony
+// category, while the card still prints the official tag through raceDisplay.
+const RACE_ID_BY_NAME: Record<string, number> = Object.fromEntries(
+  Object.entries(RACE_NAMES).map(([id, name]) => [name, Number(id)]),
+);
+const countingRaceName = (listing: AdoptListing): string | undefined =>
+  sourceMeta(listing.source).foldSpecies
+    ? listing.harmonyRace?.raceName
+      ? mapStarfireSpecies(listing.harmonyRace.raceName)
+      : undefined
+    : raceName(listing);
+
 export const countedRaceName = (listing: AdoptListing): string =>
-  raceName(listing) ?? MYSTERY_RACE_NAME;
-export const countedRaceDisplay = (listing: AdoptListing): string =>
-  raceDisplay(listing) ?? mysteryRaceLabel();
+  countingRaceName(listing) ?? MYSTERY_RACE_NAME;
+export const countedRaceDisplay = (listing: AdoptListing): string => {
+  const name = countingRaceName(listing);
+  if (name === undefined) return mysteryRaceLabel();
+  if (sourceMeta(listing.source).foldSpecies)
+    return raceLabel(RACE_ID_BY_NAME[name], name);
+  return raceDisplay(listing) ?? mysteryRaceLabel();
+};
 
 export const colorDisplay = colorLabel;
 
@@ -84,11 +102,26 @@ export function painterName(listing: AdoptListing): string | undefined {
 }
 
 export function painterAvatar(listing: AdoptListing): string | undefined {
-  // While the shelf comes from the mini, the studio's host is unreachable and the avatar
-  // picture would fail to load; the row keeps its empty face instead.
-  if (LISTINGS_FROM_MINI) return undefined;
+  // Furmony's studio host is unreachable, so its avatar picture would fail to load; Starfire
+  // rows carry a reachable avatar. A listing with no source is treated as Furmony.
+  if (!sourceMeta(listing.source).showPainterAvatar) return undefined;
   const url = listing.harmonyPainterVo?.avatarPhoto;
   return url ? stableImageUrl(url) : undefined;
+}
+
+/** Format a display id from an optional Starfire FID and a numeric listing id: the FID digits
+ *  without leading zeros, or `#id` when there is no FID. */
+export function listingIdFromFid(
+  fid: string | undefined,
+  adoptId: number,
+): string {
+  const digits = typeof fid === "string" ? fid.match(/\d+/)?.[0] : undefined;
+  return digits ? `#${Number(digits)}` : `#${adoptId}`;
+}
+
+/** The label a card or detail prints where the listing's id sits. */
+export function listingIdLabel(listing: AdoptListing): string {
+  return listingIdFromFid(listing.fid, listing.adoptId);
 }
 
 export function displayPrice(listing: AdoptListing): number {
@@ -113,11 +146,58 @@ export function shownStatus(
   return "open";
 }
 
-/** Not available for purchase: either a hold or a paid lock. The card's lock, the 已锁定 tab and
- *  the social chips all read this. `isLock` is optional on the wire, so a missing flag means no
- *  lock. */
+/** Not available for purchase: either a hold or a paid lock. `isLock` is optional on the wire,
+ *  so a missing flag means no lock. */
 export function isLocked(listing: AdoptListing): boolean {
   return (listing.isLock ?? 0) > 0;
+}
+
+function unavailableKind(listing: AdoptListing): "lock" | "adoption" {
+  return sourceMeta(listing.source).unavailableByAdopted ? "adoption" : "lock";
+}
+
+/** The one unavailable-for-adoption predicate a tab, a count, a stats filter and a card lock
+ *  read: Furmony's hold or paid lock, and Starfire's adopted state. */
+export function isUnavailable(listing: AdoptListing): boolean {
+  return unavailableKind(listing) === "adoption"
+    ? isAdopted(listing)
+    : isLocked(listing);
+}
+
+export type UnavailableStatus =
+  | { readonly kind: "lock"; readonly value: boolean }
+  | { readonly kind: "adoption"; readonly value: boolean };
+
+/** What a notification reports when availability changes: Furmony's paid lock or Starfire's
+ *  adopted state. Furmony holds are not notification-worthy, so the lock value reads
+ *  `isCommittedLock`, not `isLocked`. */
+export function unavailableStatus(listing: AdoptListing): UnavailableStatus {
+  return unavailableKind(listing) === "adoption"
+    ? { kind: "adoption", value: isAdopted(listing) }
+    : { kind: "lock", value: isCommittedLock(listing) };
+}
+
+/** The two shelves the UI labels differently. */
+export type ShelfMode = "furmony" | "rebellion";
+
+export function shelfMode(rebellion: boolean): ShelfMode {
+  return rebellion ? "rebellion" : "furmony";
+}
+
+/** The adoption status word the rebellion tabs and stats filters share. */
+export function adoptionStatusLabel(status: "available" | "adopted"): string {
+  return tr(status === "available" ? "tab.available" : "tab.adopted");
+}
+
+/** The shelf-aware word for a lock/adoption filter: rebellion uses the adoption words, and the
+ *  Furmony shelf uses the caller's tab or detail key. */
+export function shelfStatusLabel(
+  shelf: ShelfMode,
+  status: "available" | "adopted",
+  furmonyKey:
+    "tab.unlocked" | "tab.locked" | "detail.unlocked" | "detail.locked",
+): string {
+  return shelf === "rebellion" ? adoptionStatusLabel(status) : tr(furmonyKey);
 }
 
 /** The deposit was paid, so the lock is real. A hold (1) lasts 10 minutes and most of them end

@@ -28,7 +28,7 @@ import { routeFor, shouldAskText, type Route } from "../model/queryRoute";
 // chose. The HEIF parser stays lazy, in a worker file that only a HEIC loads.
 import { prepare } from "../data/image/input";
 import { searchText } from "./filterStore";
-import { semanticSearch } from "./displayStore";
+import { rebellionMode, semanticSearch } from "./displayStore";
 
 // ---------- the picture ----------
 
@@ -452,8 +452,11 @@ function makeSentenceSearch({
 // This store is global on purpose - one search box per app - so its memos and its effect are
 // created in a root, the same way derivedStore wraps its own.
 const store = createRoot(() => {
-  /** Whether the user's switch is on, and only for a build that was given an address. */
-  const semanticOn = createMemo(() => semanticSearch() && searchConfigured);
+  /** Whether the user's switch is on, and only for a build that was given an address and the
+   *  shelf it searches is Furmony's. */
+  const semanticOn = createMemo(
+    () => semanticSearch() && searchConfigured && !rebellionMode(),
+  );
 
   /** The hint in the search box. When the enhanced search is on, the hint is a sample query
    *  that the user can type as it is. */

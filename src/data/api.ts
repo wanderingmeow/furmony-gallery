@@ -3,15 +3,16 @@ import type { AdoptListing, AdoptListResponse } from "../model/types";
 import {
   LISTING_PROVIDER,
   LIST_PAGE_SIZE,
+  endpointRequestUrls,
   isListingResponse,
+  listingEndpointGroups,
   listingRequestInit,
-  listingRequestUrls,
   providerPaginates,
-  seriesUrls,
-  type ListKind,
+  providerRowAdapter,
   type ListingProvider,
 } from "./listingProviders";
 import { apiLanguage } from "../i18n/locale";
+import { sourceMeta } from "../model/listingSources";
 import { urlPath } from "./image";
 
 // No timeout: it would have to fit the slowest download, so shorter aborts loads that were about to succeed.
@@ -27,34 +28,52 @@ const sleep = (ms: number) =>
 
 // The dev server and any build made with `VITE_MOCK=1` read saved copies from agent/*.json.
 // Published builds use the selected listing provider.
+async function loadMockSample(
+  mockBase: string | undefined,
+  lang: string,
+): Promise<AdoptListResponse | null> {
+  if (!mockBase || !(import.meta.env.DEV || import.meta.env.VITE_MOCK))
+    return null;
+  const mockPath = `../../agent/${mockBase}${lang === "zh" ? "" : `.${lang}`}.json`;
+  // Every provider mock base ends in `_sample`; the full sample and its language copies are a
+  // larger working file, not one of the provider fixtures, so they stay out of the bundle.
+  const mockFiles = import.meta.glob<{ default: unknown }>([
+    "../../agent/*_sample.json",
+    "../../agent/*_sample.*.json",
+    "!../../agent/listings_full_sample*.json",
+  ]);
+  const loadMock = (
+    mockFiles as Record<
+      string,
+      (() => Promise<{ default: unknown }>) | undefined
+    >
+  )[mockPath];
+  return loadMock
+    ? (structuredClone((await loadMock()).default) as AdoptListResponse)
+    : null;
+}
+
+function adaptListingResponse(
+  provider: ListingProvider,
+  data: AdoptListResponse,
+): AdoptListResponse {
+  const adapter = providerRowAdapter(provider);
+  if (!adapter) return data;
+  const rawRows = data.rows as unknown;
+  if (!Array.isArray(rawRows)) throw new Error("invalid listing response");
+  return { ...data, rows: adapter(rawRows) };
+}
+
 async function fetchPage(
-  kind: ListKind,
+  urls: readonly string[],
   provider: ListingProvider,
   lang: string,
-  pageSize?: number,
-  pageNum = 1,
+  mockBase?: string,
   signal?: AbortSignal,
 ): Promise<AdoptListResponse> {
-  if (import.meta.env.DEV || import.meta.env.VITE_MOCK) {
-    const base = kind === "primary" ? "listings_sample" : "series_sample";
-    const mockPath = `../../agent/${base}${lang === "zh" ? "" : `.${lang}`}.json`;
-    const mockFiles = import.meta.glob<{ default: unknown }>([
-      "../../agent/listings_sample.json",
-      "../../agent/listings_sample.*.json",
-      "../../agent/series_sample.json",
-      "../../agent/series_sample.*.json",
-    ]);
-    const loadMock = (
-      mockFiles as Record<
-        string,
-        (() => Promise<{ default: unknown }>) | undefined
-      >
-    )[mockPath];
-    if (loadMock)
-      return structuredClone((await loadMock()).default) as AdoptListResponse;
-  }
+  const mock = await loadMockSample(mockBase, lang);
+  if (mock) return adaptListingResponse(provider, mock);
 
-  const urls = listingRequestUrls(provider, kind, pageSize, pageNum);
   const init = listingRequestInit(provider, lang);
   let lastErr: unknown;
   for (const url of urls) {
@@ -63,7 +82,7 @@ async function fetchPage(
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: unknown = await res.json();
       if (!isListingResponse(data)) throw new Error("invalid listing response");
-      return data;
+      return adaptListingResponse(provider, data);
     } catch (e) {
       // A cancelled request is not a mirror failure, and the retry loop handles it.
       if (signal?.aborted) throw e;
@@ -89,7 +108,9 @@ export function sortColorsAndPictures(row: AdoptListing): AdoptListing {
   if (colors)
     row.harmonyAdoptColorVos = [...colors].sort(byKey((c) => c.colorId ?? 0));
   const details = row.harmonyAdoptDetails;
-  if (details)
+  // Starfire's adapter preserves the shop's image order, so only sources that do not preserve
+  // it get their picture list sorted.
+  if (details && sourceMeta(row.source).sortDetailPictures)
     row.harmonyAdoptDetails = [...details].sort(
       byKey((d) => urlPath(d.detailPicture ?? "")),
     );
@@ -107,26 +128,26 @@ export function missingPages(
   return pages;
 }
 
-async function fetchList(
-  kind: ListKind,
+async function fetchGroup(
+  group: readonly string[],
   provider: ListingProvider,
   lang: string,
   signal?: AbortSignal,
+  mockBase?: string,
 ): Promise<AdoptListing[]> {
-  const first = await fetchPage(
-    kind,
-    provider,
-    lang,
-    LIST_PAGE_SIZE,
-    1,
-    signal,
-  );
+  const paginates = providerPaginates(provider);
+  const firstUrls = endpointRequestUrls(group, paginates, LIST_PAGE_SIZE, 1);
+  const first = await fetchPage(firstUrls, provider, lang, mockBase, signal);
   const pages = [first];
-  if (providerPaginates(provider)) {
+  if (paginates) {
     for (const pageNum of missingPages(first.total)) {
-      pages.push(
-        await fetchPage(kind, provider, lang, LIST_PAGE_SIZE, pageNum, signal),
+      const urls = endpointRequestUrls(
+        group,
+        paginates,
+        LIST_PAGE_SIZE,
+        pageNum,
       );
+      pages.push(await fetchPage(urls, provider, lang, mockBase, signal));
     }
   }
   return pages.flatMap((page) => page.rows).map(sortColorsAndPictures);
@@ -173,53 +194,53 @@ export async function listAnswer<T>(
   }
 }
 
-// Main row wins if the two lists ever overlap: the main list is what the site keeps updated.
-function addDebutRows(
-  mainRows: AdoptListing[],
-  debutRows: AdoptListing[],
-): AdoptListing[] {
-  const mainIds = new Set(mainRows.map((l) => l.adoptId));
-  return [...mainRows, ...debutRows.filter((l) => !mainIds.has(l.adoptId))];
+function mergeGroupRows(answers: ListAnswer<AdoptListing>[]): AdoptListing[] {
+  const seen = new Set<number>();
+  const rows: AdoptListing[] = [];
+  for (const answer of answers) {
+    for (const row of answer.rows) {
+      if (!seen.has(row.adoptId)) {
+        seen.add(row.adoptId);
+        rows.push(row);
+      }
+    }
+  }
+  return rows;
 }
 
-// The fallback file already holds the merged shelf. The official provider keeps the debut list
-// separate, and a failed debut request leaves the main list on screen.
+// Each endpoint group is a peer list: they are fetched together and merged by id. A group that
+// fails leaves the other groups on screen with a half answer, and only when no group answered does
+// the load fail. A listing that appears in more than one group keeps the first group's row, so
+// the studio's main list wins over its debut list when they overlap.
 export async function fetchAllListings(
   attempts = ATTEMPTS_PER_LIST,
   signal?: AbortSignal,
   lang = apiLanguage(),
   provider: ListingProvider = LISTING_PROVIDER,
 ): Promise<ListAnswer<AdoptListing>> {
-  if (seriesUrls(provider).length === 0) {
-    const rows = await withRetry(
-      attempts,
-      (s) => fetchList("primary", provider, lang, s),
-      signal,
-    );
-    return { rows, complete: true };
+  const groups = listingEndpointGroups(provider);
+  const answers = await Promise.all(
+    groups.map((group) =>
+      listAnswer(
+        () =>
+          withRetry(
+            attempts,
+            (s) => fetchGroup(group.urls, provider, lang, s, group.mock),
+            signal,
+          ),
+        (e) =>
+          console.warn(
+            "[api] a listing endpoint group failed; this load is half an answer",
+            e,
+          ),
+      ),
+    ),
+  );
+  if (answers.every((answer) => !answer.complete)) {
+    throw new Error("no listing provider answered");
   }
-
-  const seriesPromise = listAnswer(
-    () =>
-      withRetry(
-        attempts,
-        (s) => fetchList("series", provider, lang, s),
-        signal,
-      ),
-    (e) =>
-      console.warn(
-        "[api] new-works list failed; this load is half an answer",
-        e,
-      ),
-  );
-  const mainRows = await withRetry(
-    attempts,
-    (s) => fetchList("primary", provider, lang, s),
-    signal,
-  );
-  const series = await seriesPromise;
   return {
-    rows: series.complete ? addDebutRows(mainRows, series.rows) : mainRows,
-    complete: series.complete,
+    rows: mergeGroupRows(answers),
+    complete: answers.every((answer) => answer.complete),
   };
 }

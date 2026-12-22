@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { Route, Router, useLocation, useNavigate } from "@solidjs/router";
-import type { DetailEntry } from "./detailTrail";
+import { detailBackLabel, type DetailEntry } from "./detailTrail";
+import type { AdoptListing } from "./types";
 
 // The mounted probe hands its router out to the tests.
 let hop!: (path: string, state?: DetailEntry) => void;
@@ -97,5 +98,26 @@ describe("the marker a detail entry carries", () => {
     hop("/detail/3"); // the grid, a link, or the notification center: no state at all
     await settle();
     expect(text("from")).toBe("");
+  });
+});
+
+describe("the back label", () => {
+  const listing: AdoptListing = {
+    adoptId: 1,
+    fid: "FID.000108",
+    adoptName: "哈尔德",
+    paintersId: 1,
+    productId: 1,
+  };
+
+  it("uses the FID digits and name for the listing it came from", () => {
+    const label = detailBackLabel(1, listing);
+    expect(label).toContain("#108");
+    expect(label).toContain("哈尔德");
+  });
+
+  it("falls back to the numeric id when the listing is gone", () => {
+    const label = detailBackLabel(7, undefined);
+    expect(label).toContain("#7");
   });
 });

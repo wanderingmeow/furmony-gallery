@@ -37,6 +37,7 @@ import {
   sortMode,
 } from "../../stores/filterStore";
 import { semanticActive } from "../../stores/semanticStore";
+import { rebellionMode } from "../../stores/displayStore";
 import {
   relevanceLabel,
   sortModeLabel,
@@ -340,19 +341,23 @@ export function FilterPanel() {
   return (
     <div class="no-pick min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
       <SortBlock />
-      <Section
-        title={tr("filter.colors")}
-        icon={<AntIcon icon={BgColorsOutlined} />}
-        items={availableColors()}
-        label={colorLabel}
-        selected={selectedColors()}
-        onToggle={(v) => setSelectedColors(toggleIn(selectedColors(), v))}
-        mark={(v) => (
-          <span
-            class={`w-2.5 h-2.5 rounded-full shrink-0 border border-border/50 ${COLOR_DOT[v] ?? "bg-gray-400"}`}
-          />
-        )}
-      />
+      {/* Starfire's shop API carries no colour field, so the colour block has nothing to offer
+          while rebellion mode is on. */}
+      <Show when={!rebellionMode()}>
+        <Section
+          title={tr("filter.colors")}
+          icon={<AntIcon icon={BgColorsOutlined} />}
+          items={availableColors()}
+          label={colorLabel}
+          selected={selectedColors()}
+          onToggle={(v) => setSelectedColors(toggleIn(selectedColors(), v))}
+          mark={(v) => (
+            <span
+              class={`w-2.5 h-2.5 rounded-full shrink-0 border border-border/50 ${COLOR_DOT[v] ?? "bg-gray-400"}`}
+            />
+          )}
+        />
+      </Show>
       <Section
         title={tr("filter.races")}
         icon={<AntIcon icon={ExperimentOutlined} />}
@@ -364,8 +369,12 @@ export function FilterPanel() {
           <span class="w-4 text-center">{RACE_ICON[v] ?? "❔"}</span>
         )}
       />
-      <OwnerBlock />
-      <DebutBlock />
+      {/* Owner accounts and debut albums are Furmony's, so both rows disappear with the mode
+          and the filters behind them stay off (see derivedStore). */}
+      <Show when={!rebellionMode()}>
+        <OwnerBlock />
+        <DebutBlock />
+      </Show>
       <PriceRangeBlock />
       <ResetRow changed={filtersChanged} onReset={resetFilters} />
     </div>

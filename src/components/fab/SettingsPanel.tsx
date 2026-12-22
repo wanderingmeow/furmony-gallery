@@ -7,18 +7,19 @@ import {
   BulbOutlined,
   DollarOutlined,
   GlobalOutlined,
+  SwapOutlined,
 } from "@ant-design/icons-svg";
 import {
-  setPriceMode,
-  setSemanticSearch,
+  priceModesFor,
   priceMode,
+  rebellionMode,
+  rebellionUnlocked,
+  setPriceMode,
+  setRebellionMode,
+  setSemanticSearch,
 } from "../../stores/displayStore";
 import { searchConfigured, semanticOn } from "../../stores/semanticStore";
-import {
-  PRICE_MODES,
-  priceModeLabel,
-  type PriceMode,
-} from "../../model/domain";
+import { priceModeLabel, type PriceMode } from "../../model/domain";
 import { SegmentedControl, type Segment } from "../ui/SegmentedControl";
 import { ChoiceGrid } from "../ui/ChoiceGrid";
 import { AntIcon } from "../ui/AntIcon";
@@ -49,7 +50,10 @@ import {
 } from "../../stores/pushStore";
 
 const priceItems = (): Segment<PriceMode>[] =>
-  PRICE_MODES.map((m) => ({ value: m, label: priceModeLabel(m) }));
+  priceModesFor(rebellionMode()).map((m) => ({
+    value: m,
+    label: priceModeLabel(m),
+  }));
 
 function PriceModeBlock() {
   return (
@@ -233,13 +237,34 @@ function PushBlock() {
 
 // It owns the padding and the scrolling, so the blocks run to the glass edge and `FabMenu` only has
 // to draw the box.
+function RebellionBlock() {
+  return (
+    <div class={PANEL_BLOCK}>
+      <PanelHeader icon={<AntIcon icon={SwapOutlined} />}>
+        {tr("filter.rebellion")}
+        <div class="ml-auto">
+          <Switch
+            on={rebellionMode()}
+            onChange={setRebellionMode}
+            label={tr("filter.rebellion")}
+          />
+        </div>
+      </PanelHeader>
+      <div class={UNDER_NOTE}>
+        <span class="block">{tr("filter.rebellionNote")}</span>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPanel() {
   return (
     <div class="no-pick min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
       <PriceModeBlock />
       {/* A build without a search address hides the switch rather than offering a search that
-          quietly does nothing. */}
-      <Show when={searchConfigured}>
+          quietly does nothing. Rebellion mode's shelf is not the one the embedding service
+          indexes, so the switch is hidden there too. */}
+      <Show when={searchConfigured && !rebellionMode()}>
         <SemanticBlock />
       </Show>
       {/* A build with no service, or no key to open a subscription with, leaves the row out rather
@@ -248,6 +273,9 @@ export function SettingsPanel() {
         <PushBlock />
       </Show>
       <LanguageBlock />
+      <Show when={rebellionUnlocked()}>
+        <RebellionBlock />
+      </Show>
       <PromptRow />
     </div>
   );

@@ -7,10 +7,15 @@
 
 import { createSignal } from "solid-js";
 import { parseDebuts, type Debut } from "../data/debuts";
+import { rebellionMode } from "./displayStore";
 
-const [debuts, setDebuts] = createSignal<Map<number, Debut>>(new Map());
+const EMPTY_DEBUTS = new Map<number, Debut>();
+const [debutsBase, setDebutsBase] =
+  createSignal<Map<number, Debut>>(EMPTY_DEBUTS);
 
-export { debuts };
+// Debut albums are Furmony's, so rebellion mode hides them instead of letting a shared id borrow
+// another studio's album.
+export const debuts = () => (rebellionMode() ? EMPTY_DEBUTS : debutsBase());
 
 /** Whether this listing has the album of photos, which is what the reader's filter and the reading
  *  of `Adopted` rest on: the studio posts that album on the day the suit goes to its owner. A clip
@@ -25,9 +30,9 @@ export async function loadDebuts(): Promise<void> {
     const base = import.meta.env.BASE_URL.replace(/\/+$/, "") + "/";
     const res = await fetch(`${base}debuts.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status} fetching debuts.json`);
-    setDebuts(parseDebuts(await res.json()));
+    setDebutsBase(parseDebuts(await res.json()));
   } catch (err) {
     console.error("[debuts] load failed", err);
-    setDebuts(new Map());
+    setDebutsBase(new Map());
   }
 }

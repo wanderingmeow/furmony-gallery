@@ -11,7 +11,8 @@ import {
   TikTokOutlined,
   ExportOutlined,
 } from "@ant-design/icons-svg";
-import { isLocked } from "../../model/domain";
+import { isUnavailable } from "../../model/domain";
+import { sourceMeta } from "../../model/listingSources";
 import { SHOW_OFFICIAL_LINK } from "../../data/switches";
 import {
   PLATFORM_ORDER,
@@ -96,6 +97,10 @@ function SocialChips(props: { item: AdoptListing }) {
 // unreachable.
 export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
   const wishlisted = () => isWishlisted(props.item.adoptId);
+  const meta = () => sourceMeta(props.item.source);
+  const officialUrl = () => meta().detailUrl(props.item.adoptId);
+  const showOfficial = () =>
+    meta().officialLink === "always" || SHOW_OFFICIAL_LINK;
   return (
     <div
       class={`border-t border-border bg-canvas pt-3 ${BOX[props.shape].barPad}`}
@@ -114,13 +119,13 @@ export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
         >
           <span>{wishlisted() ? tr("card.wished") : tr("card.wish")}</span>
         </WishlistButton>
-        <Show when={isLocked(props.item)}>
+        <Show when={isUnavailable(props.item)}>
           <SocialChips item={props.item} />
         </Show>
         <div class="flex-1" />
-        <Show when={SHOW_OFFICIAL_LINK}>
+        <Show when={showOfficial()}>
           <a
-            href={`https://www.furmony.com/product/detail?id=${props.item.adoptId}&type=LYWT`}
+            href={officialUrl()}
             target="_blank"
             rel="noopener noreferrer"
             class="press-host"

@@ -7,8 +7,18 @@ import { PRICE_MODES, type PriceMode } from "../model/domain";
 const DISPLAY_KEY = "price_display";
 const RELATED_KEY = "related_only_unlocked";
 const SEMANTIC_KEY = "semantic_search";
+const REBELLION_KEY = "rebellion_mode";
+const REBELLION_UNLOCKED_KEY = "rebellion_unlocked";
 /** The display the page starts in. */
 export const DEFAULT_PRICE_MODE: PriceMode = "once";
+
+/** The price displays a shelf can offer. Starfire's shop has no installment plan, so that mode
+ *  is left out while rebellion mode is on. */
+export function priceModesFor(rebellion: boolean): readonly PriceMode[] {
+  return rebellion
+    ? PRICE_MODES.filter((mode) => mode !== "installment")
+    : PRICE_MODES;
+}
 
 /** The three methods readMode needs, so a test can pass a Map instead of localStorage. */
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -37,7 +47,8 @@ function initial(): PriceMode {
   }
 }
 
-const [priceMode, setPriceModeSignal] = createSignal<PriceMode>(initial());
+const initialPrice = initial();
+const [priceMode, setPriceModeSignal] = createSignal<PriceMode>(initialPrice);
 
 export { priceMode };
 
@@ -48,6 +59,11 @@ export function setPriceMode(mode: PriceMode): void {
   } catch {
     /* when the write fails, the next load starts from the default */
   }
+}
+
+function clampPriceMode(rebellion: boolean, current: PriceMode): void {
+  if (!priceModesFor(rebellion).includes(current))
+    setPriceMode(DEFAULT_PRICE_MODE);
 }
 
 function readFlagAt(key: string): boolean {
@@ -88,6 +104,55 @@ export function setSemanticSearch(on: boolean): void {
   try {
     if (on) localStorage.setItem(SEMANTIC_KEY, "1");
     else localStorage.removeItem(SEMANTIC_KEY);
+  } catch {
+    /* when the write fails, the next load starts from the default */
+  }
+}
+
+function queryAsksForRebel(): boolean {
+  if (typeof location === "undefined") return false;
+  return new URLSearchParams(location.search).has("rebel");
+}
+
+const askedByQuery = queryAsksForRebel();
+const initialRebellion = readFlagAt(REBELLION_KEY) || askedByQuery;
+const initialUnlocked =
+  readFlagAt(REBELLION_UNLOCKED_KEY) || askedByQuery || initialRebellion;
+const [rebellionMode, setRebellionModeSignal] = createSignal(initialRebellion);
+const [rebellionUnlocked, setRebellionUnlockedSignal] =
+  createSignal(initialUnlocked);
+
+function markUnlocked(): void {
+  setRebellionUnlockedSignal(true);
+  try {
+    localStorage.setItem(REBELLION_UNLOCKED_KEY, "1");
+  } catch {
+    /* when the write fails, the unlock still lives for this visit */
+  }
+}
+
+if (initialUnlocked && !readFlagAt(REBELLION_UNLOCKED_KEY)) markUnlocked();
+if (initialRebellion && !readFlagAt(REBELLION_KEY)) {
+  try {
+    localStorage.setItem(REBELLION_KEY, "1");
+  } catch {
+    /* when the write fails, the mode still lives for this visit */
+  }
+}
+
+// An installment mode stored before the switch cannot carry into a shelf that has no plan.
+clampPriceMode(initialRebellion, initialPrice);
+
+export { rebellionMode, rebellionUnlocked };
+
+/** Off by default: the shelf is the studio's own unless the reader turns the mode on. */
+export function setRebellionMode(on: boolean): void {
+  clampPriceMode(on, priceMode());
+  setRebellionModeSignal(on);
+  if (on) markUnlocked();
+  try {
+    if (on) localStorage.setItem(REBELLION_KEY, "1");
+    else localStorage.removeItem(REBELLION_KEY);
   } catch {
     /* when the write fails, the next load starts from the default */
   }

@@ -22,8 +22,12 @@ export interface DetailVo {
   detailPicture?: string;
 }
 
+export type ListingSource = "furmony" | "starfire";
+
 export interface AdoptListing {
   adoptId: number;
+  /** Starfire's character code (FID.000117), shown where the gallery prints its id. */
+  fid?: string;
   adoptName?: string;
   paintersId: number;
   productId: number;
@@ -46,6 +50,7 @@ export interface AdoptListing {
   harmonyAdoptColorVos?: ColorVo[];
   harmonyPainterVo?: PainterVo;
   harmonyRace?: RaceVo;
+  source?: ListingSource;
 }
 
 export interface AdoptListResponse {

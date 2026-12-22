@@ -7,7 +7,9 @@ import {
   formatPrice,
   isCommittedLock,
   isLocked,
+  isUnavailable,
   installmentTotal,
+  listingIdLabel,
   monthlyPayment,
   priceParts,
   publishDay,
@@ -15,6 +17,7 @@ import {
   raceDisplay,
   raceName,
   shownStatus,
+  unavailableStatus,
   type PriceMode,
 } from "./domain";
 
@@ -363,5 +366,56 @@ describe("the lock flags", () => {
     expect(isCommittedLock(fake({ isLock: 1 }))).toBe(false);
     expect(isCommittedLock(fake({ isLock: 2 }))).toBe(true);
     expect(isCommittedLock(fake())).toBe(false);
+  });
+
+  it("keeps Starfire adoption out of the Furmony lock state", () => {
+    const adopted = fake({ source: "starfire", status: 1, isLock: 0 });
+    expect(isLocked(adopted)).toBe(false);
+    expect(isUnavailable(adopted)).toBe(true);
+    expect(
+      isUnavailable(fake({ source: "starfire", status: 0, isLock: 0 })),
+    ).toBe(false);
+  });
+});
+
+describe("listingIdLabel", () => {
+  it("uses the numeric part of a Starfire fid, without leading zeros", () => {
+    expect(listingIdLabel(fake({ fid: "FID.000108" }))).toBe("#108");
+  });
+
+  it("falls back to the listing id for Furmony rows", () => {
+    expect(listingIdLabel(fake({ adoptId: 42 }))).toBe("#42");
+  });
+
+  it("falls back to the listing id for a non-string fid", () => {
+    expect(listingIdLabel(fake({ fid: 123 as unknown as string }))).toBe("#1");
+  });
+});
+
+describe("unavailableStatus", () => {
+  it("uses Furmony's paid lock and ignores holds", () => {
+    expect(unavailableStatus(fake({ isLock: 2 }))).toEqual({
+      kind: "lock",
+      value: true,
+    });
+    expect(unavailableStatus(fake({ isLock: 1 }))).toEqual({
+      kind: "lock",
+      value: false,
+    });
+    expect(unavailableStatus(fake({ isLock: 0 }))).toEqual({
+      kind: "lock",
+      value: false,
+    });
+  });
+
+  it("uses Starfire's adopted state", () => {
+    expect(unavailableStatus(fake({ source: "starfire", status: 1 }))).toEqual({
+      kind: "adoption",
+      value: true,
+    });
+    expect(unavailableStatus(fake({ source: "starfire", status: 0 }))).toEqual({
+      kind: "adoption",
+      value: false,
+    });
   });
 });

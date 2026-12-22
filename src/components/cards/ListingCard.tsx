@@ -19,7 +19,8 @@ import {
   colorDisplay,
   colorNames,
   formatPrice,
-  isLocked,
+  isUnavailable,
+  listingIdLabel,
   priceParts,
   raceDisplay,
 } from "../../model/domain";
@@ -67,7 +68,7 @@ export function ListingCard(props: {
   const l = props.listing;
   const parts = createMemo(() => priceParts(l, priceMode()));
   const id = l.adoptId;
-  const locked = isLocked(l);
+  const locked = isUnavailable(l);
   const wishlisted = createMemo(() => isWishlisted(id));
   const artist = createMemo(
     () => listingPainterName(l) ?? tr("detail.painterNumbered", l.paintersId),
@@ -107,7 +108,9 @@ export function ListingCard(props: {
         <span class="text-[11px] text-muted truncate">
           {wordsPending() ? <SkelText class="h-3 w-10" /> : artist()}
         </span>
-        <span class="ml-auto shrink-0 text-[11px] text-faint">#{id}</span>
+        <span class="ml-auto shrink-0 text-[11px] text-faint">
+          {listingIdLabel(l)}
+        </span>
       </div>
 
       <div class={CARD_COVER}>

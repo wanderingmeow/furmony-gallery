@@ -1,4 +1,8 @@
 // src/model/detailTrail.ts: how the app knows which step a detail entry came from.
+import type { AdoptListing } from "./types";
+import { listingIdLabel } from "./domain";
+import { listingName } from "./translatedText";
+import { tr } from "../i18n";
 
 /**
  * The state that a tap on a related card writes on the history entry it pushes. `fromDetail`
@@ -12,4 +16,16 @@
  */
 export interface DetailEntry {
   fromDetail?: number;
+}
+
+/** The ← label: the listing the reader came from, with its display id and name when known. */
+export function detailBackLabel(
+  from: number,
+  fromListing: AdoptListing | undefined,
+): string {
+  const label = fromListing ? listingIdLabel(fromListing) : `#${from}`;
+  const name = fromListing ? listingName(fromListing) : undefined;
+  return name
+    ? `${tr("common.back")} ${label} ${name}`
+    : `${tr("common.back")} ${label}`;
 }

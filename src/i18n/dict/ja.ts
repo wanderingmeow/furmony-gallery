@@ -34,6 +34,8 @@ export const ja: Dict = {
     // The pill gives every tab the width of the longest, so these stay short. 空き and 確定 are
     // what a 里募集 post writes; いいね is what this community says for saving one.
     locked: "確定",
+    available: "譲渡可",
+    adopted: "譲渡済み",
     wish: "いいね",
   },
 
@@ -60,6 +62,8 @@ export const ja: Dict = {
     reset: "リセット",
     restorePrompts: "通知をすべて元に戻す",
     language: "表示言語",
+    rebellion: "叛変モード",
+    rebellionNote: "オンにすると星火工坊の設定だけを表示します。",
     enhanceNote:
       "意味と画像の検索は Embedding モデルで動きます。検索に使う文字と画像はサーバーに送られ、サーバーはデータを一切保持しません。",
     socialOnly: "オーナーのSNS付きだけ",
@@ -180,12 +184,14 @@ export const ja: Dict = {
     loading: "似た子を読み込み中",
     onlyUnlockedShort: "空きだけ",
     noneUnlocked: "募集中の似た子はありません",
-    open: (id: number, name: string) => `#${id} ${name} を見る`,
+    open: (label: string, name: string) => `${label} ${name} を見る`,
   },
 
   notify: {
     locked: "確定",
     unlocked: "募集再開",
+    adopted: "譲渡済み",
+    available: "募集中",
     priceUp: "↑ 値上げ",
     priceDown: "↓ 値下げ",
     dismiss: "後で",
@@ -196,6 +202,7 @@ export const ja: Dict = {
 
   stats: {
     lockState: "募集状況",
+    adoptionState: "譲渡状況",
     onceDistribution: "一括払いの価格分布",
     colorDistribution: "色の分布",
     raceDistribution: "種族の分布",
@@ -254,6 +261,8 @@ export const ja: Dict = {
   band: {
     copyright:
       "すべての画像と文章の素材は Furmony（furmony.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのもので、商業利用はしません。",
+    copyrightStarfire:
+      "すべての画像と文章の素材は星火工坊（fur-starfire.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのもので、商業利用はしません。",
     codeBefore: "コードは",
     license: "MIT ライセンス",
     codeAfter: "で公開されています",

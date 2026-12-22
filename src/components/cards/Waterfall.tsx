@@ -11,6 +11,7 @@ import {
 } from "solid-js";
 import type { AdoptListing } from "../../model/types";
 import { filteredListings } from "../../stores/derivedStore";
+import { rebellionMode } from "../../stores/displayStore";
 import {
   firstVisibleId,
   setFirstVisibleId,
@@ -247,7 +248,7 @@ function CopyrightBand() {
         "padding-bottom": `calc(${LIST_BOTTOM}px + var(--safe-bottom))`,
       }}
     >
-      {tr("band.copyright")}
+      {tr(rebellionMode() ? "band.copyrightStarfire" : "band.copyright")}
       <div class="mt-1.5">
         {tr("band.codeBefore")}{" "}
         <a

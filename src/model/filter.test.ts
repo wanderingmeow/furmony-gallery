@@ -6,6 +6,7 @@ import {
   hasSocial,
   orderLabel,
   sortFromQuery,
+  tabLabel,
   type SortMode,
 } from "./filter";
 import type { SocialSearchEntry } from "../data/socials";
@@ -936,12 +937,69 @@ describe("orderLabel", () => {
     expect(at({ day: "" })).toBe("#42");
   });
 
+  it("shows the Starfire FID label where no day is readable", () => {
+    expect(at({ day: "", item: listing(42, { fid: "FID.000108" }) })).toBe(
+      "#108",
+    );
+  });
+
   it("shows nothing when relevance orders the list", () => {
     expect(at({ ranked: true })).toBe("");
   });
 
   it("shows nothing for a row that holds no listing", () => {
     expect(at({ item: undefined })).toBe("");
+  });
+});
+
+describe("Starfire adoption tabs", () => {
+  const rows = [
+    listing(1, { source: "starfire", status: 1 }),
+    listing(2, { source: "starfire", status: 0 }),
+  ];
+
+  it("locked tab keeps adopted Starfire listings", () => {
+    expect(
+      ids(
+        compute({
+          rows,
+          tab: "locked",
+          sort: "timeAsc",
+          colors: EMPTY,
+          races: EMPTY,
+          query: "",
+          wishlist: EMPTY_MAP,
+        }),
+      ),
+    ).toEqual([1]);
+  });
+
+  it("unlocked tab keeps available Starfire listings", () => {
+    expect(
+      ids(
+        compute({
+          rows,
+          tab: "unlocked",
+          sort: "timeAsc",
+          colors: EMPTY,
+          races: EMPTY,
+          query: "",
+          wishlist: EMPTY_MAP,
+        }),
+      ),
+    ).toEqual([2]);
+  });
+});
+
+describe("tabLabel", () => {
+  it("labels adoption states in rebellion mode", () => {
+    expect(tabLabel("unlocked", "rebellion")).toBe("待领养");
+    expect(tabLabel("locked", "rebellion")).toBe("已领养");
+  });
+
+  it("keeps Furmony labels in furmony mode", () => {
+    expect(tabLabel("unlocked", "furmony")).toBe("未锁定");
+    expect(tabLabel("locked", "furmony")).toBe("已锁定");
   });
 });
 

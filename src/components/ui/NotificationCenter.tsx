@@ -8,7 +8,7 @@ import {
   removeNotification,
 } from "../../stores/notificationStore";
 import { onImageError, sizedUrl, stableImageUrl } from "../../data/image";
-import { formatPrice } from "../../model/domain";
+import { formatPrice, listingIdFromFid } from "../../model/domain";
 import type { ListingChange } from "../../stores/notificationStore";
 
 // The caller places this. App puts it in the top-right corner.
@@ -26,10 +26,13 @@ export function NotificationCenter() {
     removeNotification(c.uid);
   };
 
-  const text = (c: ListingChange) =>
-    c.kind === "lock"
-      ? tr(c.isLocked ? "notify.locked" : "notify.unlocked")
-      : `${tr(c.to > c.from ? "notify.priceUp" : "notify.priceDown")} ${formatPrice(c.from)} → ${formatPrice(c.to)}`;
+  const text = (c: ListingChange) => {
+    if (c.kind === "lock")
+      return tr(c.isLocked ? "notify.locked" : "notify.unlocked");
+    if (c.kind === "adoption")
+      return tr(c.isAdopted ? "notify.adopted" : "notify.available");
+    return `${tr(c.to > c.from ? "notify.priceUp" : "notify.priceDown")} ${formatPrice(c.from)} → ${formatPrice(c.to)}`;
+  };
 
   return (
     <Show when={n().length > 0}>
@@ -85,7 +88,7 @@ export function NotificationCenter() {
                       onClick={() => open(c)}
                     >
                       <span class="text-sm font-medium">
-                        {c.name} #{c.id} {text(c)}
+                        {c.name} {listingIdFromFid(c.fid, c.id)} {text(c)}
                       </span>
                     </button>
                     <button

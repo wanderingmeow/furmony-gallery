@@ -18,6 +18,8 @@ export const zh_tw: Dict = {
     all: "全部",
     unlocked: "未鎖定",
     locked: "已鎖定",
+    available: "待領養",
+    adopted: "已領養",
     wish: "收藏",
   },
 
@@ -44,6 +46,8 @@ export const zh_tw: Dict = {
     reset: "重設",
     restorePrompts: "恢復所有提示",
     language: "介面語言",
+    rebellion: "叛變模式",
+    rebellionNote: "開啟後只顯示星火工坊的設定。",
     enhanceNote:
       "語義與影像搜尋由 Embedding 模型驅動，會把搜尋的文字與圖片傳到伺服器，伺服器零資料保留。",
     socialOnly: "只顯示有主人帳號的",
@@ -157,12 +161,14 @@ export const zh_tw: Dict = {
     loading: "類似設定載入中",
     onlyUnlockedShort: "只看未鎖定",
     noneUnlocked: "沒有未鎖定的類似設定",
-    open: (id: number, name: string) => `看 #${id} ${name}`,
+    open: (label: string, name: string) => `看 ${label} ${name}`,
   },
 
   notify: {
     locked: "已鎖定",
     unlocked: "已取消鎖定",
+    adopted: "已領養",
+    available: "待領養",
     priceUp: "↑ 漲價",
     priceDown: "↓ 降價",
     dismiss: "忽略",
@@ -173,6 +179,7 @@ export const zh_tw: Dict = {
 
   stats: {
     lockState: "鎖定狀態",
+    adoptionState: "領養狀態",
     onceDistribution: "一次性支付價格分布",
     colorDistribution: "顏色分布",
     raceDistribution: "物種分布",
@@ -229,6 +236,8 @@ export const zh_tw: Dict = {
   band: {
     copyright:
       "所有圖片與文字素材均源自 Furmony（furmony.com），著作權屬於原作者；本頁面僅供瀏覽展示，不用於商業用途。",
+    copyrightStarfire:
+      "所有圖片與文字素材均源自星火工坊（fur-starfire.com），著作權屬於原作者；本頁面僅供瀏覽展示，不用於商業用途。",
     codeBefore: "程式碼以",
     license: "MIT 協議",
     codeAfter: "開源",

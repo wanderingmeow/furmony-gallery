@@ -9,8 +9,10 @@ import {
   colorNames,
   countedRaceDisplay,
   displayPrice,
-  isLocked,
+  isUnavailable,
   publishDate,
+  shelfStatusLabel,
+  type ShelfMode,
 } from "./domain";
 
 export type LockFilter = "all" | "locked" | "unlocked";
@@ -21,18 +23,27 @@ const LOCK_KEY = {
   unlocked: "detail.unlocked",
 } as const;
 
-export const lockLabel = (mode: LockFilter): string => tr(LOCK_KEY[mode]);
+export const lockLabel = (
+  mode: LockFilter,
+  shelf: ShelfMode = "furmony",
+): string => {
+  if (mode === "locked")
+    return shelfStatusLabel(shelf, "adopted", "detail.locked");
+  if (mode === "unlocked")
+    return shelfStatusLabel(shelf, "available", "detail.unlocked");
+  return tr(LOCK_KEY[mode]);
+};
 
-// locked = isLocked() (isLock === 2) - matches Swift isLocked and the app semantics.
+// locked = isUnavailable() - Furmony's hold/paid lock, and Starfire's adopted state.
 export function filterByLock(
   listings: AdoptListing[],
   mode: LockFilter,
 ): AdoptListing[] {
   switch (mode) {
     case "locked":
-      return listings.filter(isLocked);
+      return listings.filter(isUnavailable);
     case "unlocked":
-      return listings.filter((l) => !isLocked(l));
+      return listings.filter((l) => !isUnavailable(l));
     default:
       return listings;
   }

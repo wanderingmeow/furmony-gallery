@@ -1,5 +1,7 @@
 import { FILTER_TABS, tabLabel, type FilterTab } from "../../model/filter";
+import { shelfMode } from "../../model/domain";
 import { setTab, tab } from "../../stores/filterStore";
+import { rebellionMode } from "../../stores/displayStore";
 import {
   countAll,
   countLocked,
@@ -21,7 +23,7 @@ const COUNT_FOR: Record<FilterTab, () => number> = {
 export function TabPill() {
   const items: Segment<FilterTab>[] = FILTER_TABS.map((t) => ({
     value: t,
-    label: () => tabLabel(t),
+    label: () => tabLabel(t, shelfMode(rebellionMode())),
     hint: COUNT_FOR[t],
   }));
 

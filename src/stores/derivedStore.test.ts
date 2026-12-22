@@ -3,7 +3,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { settled } from "../testSetup";
 import { setLocale } from "../i18n";
-import { priceMode, setPriceMode, setSemanticSearch } from "./displayStore";
+import {
+  priceMode,
+  setPriceMode,
+  setRebellionMode,
+  setSemanticSearch,
+} from "./displayStore";
 import {
   priceRange,
   setPriceRange,
@@ -37,6 +42,8 @@ const {
   applyEmptyAction,
   availableColors,
   availableRaces,
+  countLocked,
+  countUnlocked,
   emptyState,
   filteredListings,
   filtersChanged,
@@ -66,6 +73,7 @@ beforeEach(() => {
   // The panels' picks are module state, so each test starts from the page's own state. The mount
   // call is what the panel does when it opens, and it decides whether to hold an empty bar. The
   // settings panel keeps no 重置, so the suite puts those rows back itself.
+  setRebellionMode(false);
   resetFilters();
   setPriceMode("once");
   setLocale("zh");
@@ -365,5 +373,32 @@ describe("the panel's color and species lists", () => {
     setListings([listing(1), { ...listing(2), raceId: 7 }]);
     await settled();
     expect(availableRaces()).toEqual(["犬", "神秘生物"]);
+  });
+});
+
+describe("rebellion mode filters and counts", () => {
+  const starfire = (id: number, status: number): AdoptListing => ({
+    adoptId: id,
+    paintersId: 1,
+    productId: 1,
+    source: "starfire",
+    status,
+  });
+
+  it("counts available and adopted Starfire listings", async () => {
+    setListings([starfire(1, 0), starfire(2, 1), starfire(3, 1)]);
+    setRebellionMode(true);
+    await settled();
+    expect(countUnlocked()).toBe(1);
+    expect(countLocked()).toBe(2);
+  });
+
+  it("ignores the hidden colour filter while rebellion mode is on", async () => {
+    setListings([starfire(1, 0)]);
+    setRebellionMode(true);
+    setSelectedColors(new Set(["红"]));
+    await settled();
+    expect(filteredListings().map((l) => l.adoptId)).toEqual([1]);
+    expect(filtersOnCount()).toBe(0);
   });
 });

@@ -75,55 +75,212 @@ describe.skipIf(!haveFixtures)(
 
 describe("listing provider selection", () => {
   it("uses the fallback provider by default", async () => {
-    const { LISTING_PROVIDER, listingUrls, listingRequestInit, seriesUrls } =
+    const { LISTING_PROVIDER, listingEndpointGroups, listingRequestInit } =
       await import("./listingProviders");
     expect(LISTING_PROVIDER, "default provider").toBe("fallback");
-    expect(listingUrls("fallback"), "fallback mirrors").toEqual([
-      "https://testingcf.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
-      "https://gcore.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
-      "https://fastly.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
-      "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/listings.json",
+    expect(listingEndpointGroups("fallback"), "fallback mirrors").toEqual([
+      {
+        urls: [
+          "https://testingcf.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+          "https://gcore.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+          "https://fastly.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/listings.json",
+          "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/listings.json",
+        ],
+        mock: "listings_sample",
+      },
     ]);
-    expect(seriesUrls("fallback"), "fallback has no series").toEqual([]);
     expect(
       listingRequestInit(LISTING_PROVIDER, "zh"),
       "fallback sends no official header",
     ).toEqual({});
   });
 
-  it("keeps the official provider available for an explicit switch", async () => {
-    const { listingRequestUrls, listingUrls, seriesUrls } =
+  it("keeps the official listing and series endpoints as peer groups", async () => {
+    const { endpointRequestUrls, listingEndpointGroups } =
       await import("./listingProviders");
-    expect(listingUrls("official"), "official primary URL").toEqual([
-      "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list",
-    ]);
-    expect(seriesUrls("official"), "official series URL").toEqual([
-      "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list",
+    expect(listingEndpointGroups("official"), "official groups").toEqual([
+      {
+        urls: ["https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list"],
+        mock: "listings_sample",
+      },
+      {
+        urls: ["https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list"],
+        mock: "series_sample",
+      },
     ]);
     expect(
-      listingRequestUrls("official", "primary", LIST_PAGE_SIZE, 2),
-      "official primary page URL",
+      endpointRequestUrls(
+        listingEndpointGroups("official")[0].urls,
+        true,
+        LIST_PAGE_SIZE,
+        2,
+      ),
+      "official listing page URL",
     ).toEqual([
       "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=2&pageSize=2000",
     ]);
     expect(
-      listingRequestUrls("official", "series", LIST_PAGE_SIZE, 1),
+      endpointRequestUrls(
+        listingEndpointGroups("official")[1].urls,
+        true,
+        LIST_PAGE_SIZE,
+        1,
+      ),
       "official series page URL",
     ).toEqual([
       "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list?pageNum=1&pageSize=2000",
     ]);
     expect(
-      listingRequestUrls("official", "primary"),
+      endpointRequestUrls(
+        listingEndpointGroups("official")[0].urls,
+        true,
+        undefined,
+        1,
+      ),
       "official without pageSize asks the API default",
     ).toEqual([
       "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=1",
     ]);
     expect(
-      listingRequestUrls("official", "primary", 100),
+      endpointRequestUrls(
+        listingEndpointGroups("official")[0].urls,
+        true,
+        100,
+        1,
+      ),
       "custom pageSize is kept",
     ).toEqual([
       "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list?pageNum=1&pageSize=100",
     ]);
+  });
+
+  it("uses Starfire's shop endpoint and sends no referer", async () => {
+    const { listingEndpointGroups, listingRequestInit } =
+      await import("./listingProviders");
+    expect(listingEndpointGroups("starfire"), "starfire group").toEqual([
+      { urls: ["https://fur-starfire.com/prod-api/cshop/shop/list"] },
+    ]);
+    expect(
+      listingRequestInit("starfire", "zh"),
+      "starfire sends no referer",
+    ).toEqual({ referrerPolicy: "no-referrer" });
+  });
+
+  it("pairs each provider mode with its source, language ability and mock fixture", async () => {
+    const {
+      listingEndpointGroups,
+      providerForMode,
+      providerHasLanguages,
+      sourceForProvider,
+    } = await import("./listingProviders");
+    expect(providerForMode(false)).toBe("fallback");
+    expect(providerForMode(true)).toBe("starfire");
+    expect(sourceForProvider("fallback")).toBe("furmony");
+    expect(sourceForProvider("starfire")).toBe("starfire");
+    expect(providerHasLanguages("official")).toBe(true);
+    expect(providerHasLanguages("fallback")).toBe(false);
+    expect(providerHasLanguages("starfire")).toBe(false);
+    expect(listingEndpointGroups("official")[0].mock).toBe("listings_sample");
+    expect(listingEndpointGroups("official")[1].mock).toBe("series_sample");
+    expect(listingEndpointGroups("fallback")[0].mock).toBe("listings_sample");
+    expect(listingEndpointGroups("starfire")[0].mock).toBeUndefined();
+  });
+});
+
+describe("starfire provider", () => {
+  it("maps shop rows into gallery listings", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: 200,
+            total: 1,
+            msg: "查询成功",
+            rows: [
+              {
+                id: 125,
+                images: "/profile/upload/a.jpg",
+                characterId: 204,
+                character: {
+                  name: "炽澄",
+                  fid: "FID.000117",
+                  description: "<p>你好</p>",
+                },
+                species: { name: "恶魔龙" },
+                artistId: 12,
+                artist: {
+                  id: 12,
+                  name: "TiMowViks",
+                  avatar: "/profile/upload/a.jpg",
+                },
+                estimatedCost: 27000,
+                status: 2,
+                createTime: "2026-11-10 15:59:00",
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { fetchAllListings } = await import("./api");
+      const { rows, complete } = await fetchAllListings(
+        1,
+        undefined,
+        "zh",
+        "starfire",
+      );
+      expect(complete).toBe(true);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        adoptId: 125,
+        fid: "FID.000117",
+        adoptName: "炽澄",
+        harmonyRace: { raceName: "恶魔龙" },
+        status: 1,
+        source: "starfire",
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://fur-starfire.com/prod-api/cshop/shop/list?pageNum=1&pageSize=2000",
+        expect.objectContaining({ referrerPolicy: "no-referrer" }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps Starfire detail images in the shop's order", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: 200,
+            total: 1,
+            msg: "查询成功",
+            rows: [
+              {
+                id: 1,
+                images: "/profile/upload/b.jpg,/profile/upload/a.jpg",
+                character: { name: "测试" },
+                status: "1",
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { fetchAllListings } = await import("./api");
+      const { rows } = await fetchAllListings(1, undefined, "zh", "starfire");
+      expect(rows[0].harmonyAdoptDetails?.map((d) => d.detailPicture)).toEqual([
+        "https://fur-starfire.com/prod-api/profile/upload/b.jpg",
+        "https://fur-starfire.com/prod-api/profile/upload/a.jpg",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -36,6 +36,8 @@ export const en: Dict = {
     all: "All",
     unlocked: "Open",
     locked: "Locked",
+    available: "Available",
+    adopted: "Adopted",
     wish: "Liked",
   },
 
@@ -62,6 +64,8 @@ export const en: Dict = {
     reset: "Reset",
     restorePrompts: "Restore all notices",
     language: "Language",
+    rebellion: "Rebellion mode",
+    rebellionNote: "When on, only StarFire Workshop listings are shown.",
     enhanceNote:
       "Search by meaning and by picture runs on an embedding model. The words and pictures you search with go to the server, and the server keeps no data.",
     socialOnly: "Owner account only",
@@ -185,12 +189,14 @@ export const en: Dict = {
     loading: "Loading similar listings",
     onlyUnlockedShort: "Open only",
     noneUnlocked: "No open listing looks like this one",
-    open: (id: number, name: string) => `View #${id} ${name}`,
+    open: (label: string, name: string) => `View ${label} ${name}`,
   },
 
   notify: {
     locked: "Locked",
     unlocked: "Unlocked",
+    adopted: "Adopted",
+    available: "Available",
     priceUp: "↑ Price up",
     priceDown: "↓ Price down",
     dismiss: "Dismiss",
@@ -201,6 +207,7 @@ export const en: Dict = {
 
   stats: {
     lockState: "Lock state",
+    adoptionState: "Adoption state",
     onceDistribution: "One payment prices",
     colorDistribution: "Colors",
     raceDistribution: "Species",
@@ -258,6 +265,8 @@ export const en: Dict = {
   band: {
     copyright:
       "All artwork and text come from Furmony (furmony.com), and copyright stays with the original creators. This page is for browsing only and is not used commercially.",
+    copyrightStarfire:
+      "All artwork and text come from StarFire Workshop (fur-starfire.com), and copyright stays with the original creators. This page is for browsing only and is not used commercially.",
     codeBefore: "The code is open source under the",
     license: "MIT License",
     codeAfter: "",

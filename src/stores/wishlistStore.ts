@@ -1,9 +1,16 @@
 // The list the reader starred: each id with the moment it was starred, kept in localStorage.
+// Furmony and Starfire keep separate lists so a shared id never borrows the other studio's heart.
 import { createSignal } from "solid-js";
 import { noteSavedList } from "./persistenceStore";
 import type { AdoptListing } from "../model/types";
+import { sourceMeta } from "../model/listingSources";
+import { sourceForMode } from "../data/listingProviders";
+import { rebellionMode } from "./displayStore";
 
-const WISH_KEY = "furmony_wishlist";
+// Each studio's key lives in the source metadata. Furmony keeps the key the single list used
+// before rebellion mode existed, so old saved hearts load without a migration step; Starfire
+// starts its own list under a new key.
+const wishKey = () => sourceMeta(sourceForMode(rebellionMode())).wishlistKey;
 
 export const [wishlist, setWishlist] = createSignal<Map<number, number>>(
   new Map(),
@@ -49,7 +56,7 @@ export function cleanStaleWishlist(validIds: Set<number>): boolean {
 
 function persistWishlist(w: Map<number, number>): void {
   try {
-    localStorage.setItem(WISH_KEY, JSON.stringify(Object.fromEntries(w)));
+    localStorage.setItem(wishKey(), JSON.stringify(Object.fromEntries(w)));
   } catch {
     // Private mode and a full quota both throw here; the list on screen stays usable either way.
   }
@@ -57,13 +64,17 @@ function persistWishlist(w: Map<number, number>): void {
 
 export function loadWishlist(): void {
   try {
-    const raw = localStorage.getItem(WISH_KEY);
-    if (!raw) return;
+    const raw = localStorage.getItem(wishKey());
+    if (!raw) {
+      setWishlist(new Map());
+      return;
+    }
     const obj = JSON.parse(raw) as Record<string, number>;
     const m = new Map<number, number>();
     for (const k in obj) m.set(Number(k), obj[k]);
     setWishlist(m);
   } catch {
     // A saved copy that cannot be read as a list is treated as an empty list.
+    setWishlist(new Map());
   }
 }

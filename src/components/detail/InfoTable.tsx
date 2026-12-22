@@ -17,6 +17,7 @@ import {
   colorDisplay,
   colorNames,
   formatPrice,
+  listingIdLabel,
   painterAvatar,
   priceParts,
   raceDisplay,
@@ -266,7 +267,9 @@ export function InfoTable(props: { listing: AdoptListing }) {
                 (listingName(l()) ?? tr("common.unknown"))
               )}
             </h1>
-            <span class="text-sm text-muted shrink-0">#{l().adoptId}</span>
+            <span class="text-sm text-muted shrink-0">
+              {listingIdLabel(l())}
+            </span>
           </div>
           <Show when={plan()}>{(p) => <InstallmentPlan parts={p()} />}</Show>
           <Show when={once()}>{(p) => <OncePriceLine parts={p()} />}</Show>
@@ -285,10 +288,7 @@ export function InfoTable(props: { listing: AdoptListing }) {
           <Row label={tr("detail.painter")}>
             <div class="flex items-center gap-1.5">
               {/* The row is already named 画师, so the face is decoration. */}
-              <Show
-                when={painterAvatar(l())}
-                fallback={<span class="w-6 h-6 rounded-full bg-surface-2" />}
-              >
+              <Show when={painterAvatar(l())}>
                 {(url) => (
                   <RemoteImg
                     src={url()}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AdoptListing } from "./types";
 import {
   filterByLock,
+  lockLabel,
   priceBins,
   priceEdges,
   withEmptyBar,
@@ -37,6 +38,29 @@ describe("filterByLock", () => {
     expect(filterByLock(rows, "locked").map((l) => l.adoptId)).toEqual([1, 2]));
   it("unlocked keeps only listings with no lock", () =>
     expect(filterByLock(rows, "unlocked").map((l) => l.adoptId)).toEqual([3]));
+
+  it("reads Starfire adopted listings as locked", () => {
+    const starfire = [
+      listing({ adoptId: 1, source: "starfire", status: 1 }),
+      listing({ adoptId: 2, source: "starfire", status: 0 }),
+    ];
+    expect(filterByLock(starfire, "locked").map((l) => l.adoptId)).toEqual([1]);
+    expect(filterByLock(starfire, "unlocked").map((l) => l.adoptId)).toEqual([
+      2,
+    ]);
+  });
+});
+
+describe("lockLabel", () => {
+  it("labels adoption states in rebellion mode", () => {
+    expect(lockLabel("locked", "rebellion")).toBe("已领养");
+    expect(lockLabel("unlocked", "rebellion")).toBe("待领养");
+  });
+
+  it("keeps Furmony labels in furmony mode", () => {
+    expect(lockLabel("locked", "furmony")).toBe("已锁定");
+    expect(lockLabel("unlocked", "furmony")).toBe("未锁定");
+  });
 });
 
 describe("medianPrice", () => {

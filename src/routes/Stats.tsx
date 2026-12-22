@@ -31,9 +31,10 @@ import {
   lockLabel,
   type LockFilter,
 } from "../model/statistics";
-import { formatPrice } from "../model/domain";
+import { formatPrice, shelfMode, type ShelfMode } from "../model/domain";
 import { statsTitle } from "../model/titles";
 import { displayPrice } from "../model/domain";
+import { rebellionMode } from "../stores/displayStore";
 import { AntIcon } from "../components/ui/AntIcon";
 import { SheetFab } from "../components/ui/SheetFab";
 import {
@@ -48,8 +49,11 @@ const COLOR_MINT = "#14b8a6";
 const RACE_GREEN = "#22c55e";
 const MONTH_ORANGE = "#f97316";
 
-const lockItems = (): Segment<LockFilter>[] =>
-  LOCK_FILTERS.map((f) => ({ value: f, label: lockLabel(f) }));
+const lockItems = (shelf: ShelfMode): Segment<LockFilter>[] =>
+  LOCK_FILTERS.map((f) => ({
+    value: f,
+    label: lockLabel(f, shelf),
+  }));
 
 /**
  * The header of the statistics sheet: the ✕, the title, and the switch between all the
@@ -61,6 +65,7 @@ export function StatsHeader(props: {
   setMode: (m: LockFilter) => void;
   onClose: () => void;
 }): JSX.Element {
+  const shelf = () => shelfMode(rebellionMode());
   return (
     <div class={SHEET_HEADER_ROW}>
       <SheetFab label={tr("common.close")} onClick={props.onClose}>
@@ -69,10 +74,12 @@ export function StatsHeader(props: {
       <h1 class={SHEET_TITLE}>{statsTitle()}</h1>
       <SegmentedControl
         class="ml-auto"
-        label={tr("stats.lockState")}
+        label={tr(
+          shelf() === "rebellion" ? "stats.adoptionState" : "stats.lockState",
+        )}
         value={props.mode}
         onChange={props.setMode}
-        items={lockItems()}
+        items={lockItems(shelf())}
       />
     </div>
   );
@@ -234,21 +241,23 @@ export function Stats(props: { mode: () => LockFilter; onClose: () => void }) {
         </Show>
       </StatSection>
 
-      <StatSection
-        title={tr("stats.colorDistribution")}
-        summary={colorSummary()}
-      >
-        <Show when={colors().length > 0} fallback={<NoData />}>
-          <StatBarChart
-            labels={colors().map((c) => c.name)}
-            values={colors().map((c) => c.count)}
-            color={COLOR_MINT}
-            showTicks={false}
-            showAllLabels
-            onHover={setColorHover}
-          />
-        </Show>
-      </StatSection>
+      <Show when={!rebellionMode()}>
+        <StatSection
+          title={tr("stats.colorDistribution")}
+          summary={colorSummary()}
+        >
+          <Show when={colors().length > 0} fallback={<NoData />}>
+            <StatBarChart
+              labels={colors().map((c) => c.name)}
+              values={colors().map((c) => c.count)}
+              color={COLOR_MINT}
+              showTicks={false}
+              showAllLabels
+              onHover={setColorHover}
+            />
+          </Show>
+        </StatSection>
+      </Show>
 
       <StatSection title={tr("stats.raceDistribution")} summary={raceSummary()}>
         <Show when={races().length > 0} fallback={<NoData />}>

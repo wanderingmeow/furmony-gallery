@@ -14,11 +14,11 @@ import { useParams, useLocation } from "@solidjs/router";
 import { ArrowLeftOutlined, CloseOutlined } from "@ant-design/icons-svg";
 import { listings, isLoading, dataReady } from "../stores/listingsStore";
 import { debuts } from "../stores/debutsStore";
-import { detailImages } from "../model/domain";
+import { detailImages, listingIdLabel } from "../model/domain";
 import type { AdoptListing } from "../model/types";
 import type { DebutVideo } from "../data/debuts";
 import { gallerySlots, isClip, slotFace } from "../components/gallery/slots";
-import type { DetailEntry } from "../model/detailTrail";
+import { detailBackLabel, type DetailEntry } from "../model/detailTrail";
 import { sizedUrl, stableImageUrl } from "../data/image";
 import { QuestionOutlined } from "@ant-design/icons-svg";
 import { AntIcon } from "../components/ui/AntIcon";
@@ -56,11 +56,9 @@ export function Detail(props: { onClose: () => void }) {
   const cameFrom = () => location.state?.fromDetail;
   const backLabel = () => {
     const from = cameFrom();
+    if (from === undefined) return "";
     const l = listings().find((x) => x.adoptId === from);
-    const name = l ? listingName(l) : undefined;
-    return name
-      ? `${tr("common.back")} #${from} ${name}`
-      : `${tr("common.back")} #${from}`;
+    return detailBackLabel(from, l);
   };
 
   createEffect(
@@ -92,7 +90,7 @@ export function Detail(props: { onClose: () => void }) {
   createEffect(
     on(listing, (l) => {
       if (l)
-        document.title = `#${l.adoptId} ${listingName(l) ?? ""} - Furmony Gallery`;
+        document.title = `${listingIdLabel(l)} ${listingName(l) ?? ""} - Furmony Gallery`;
     }),
   );
   onCleanup(() => {

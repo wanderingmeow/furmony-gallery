@@ -10,6 +10,8 @@ export const LISTINGS_STORE = "listings";
 export const ORDER_KEY = "order";
 /** The code the shelf was asked in when the rows were saved. */
 export const LANG_KEY = "lang";
+/** The studio the saved rows came from: Furmony's shelf or Starfire's shop. */
+export const SOURCE_KEY = "source";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {

@@ -20,6 +20,8 @@ export const zh = {
     all: "全部",
     unlocked: "未锁定",
     locked: "已锁定",
+    available: "待领养",
+    adopted: "已领养",
     wish: "收藏",
   },
 
@@ -48,6 +50,8 @@ export const zh = {
     reset: "重置",
     restorePrompts: "恢复所有提示",
     language: "界面语言",
+    rebellion: "叛变模式",
+    rebellionNote: "开启后只显示星火工坊的设定。",
     enhanceNote:
       "语义和图像搜索由 Embedding 模型驱动，把检索的文字和图片传到服务器，服务器零数据保留。",
     socialOnly: "只显示有主人账号的",
@@ -170,12 +174,14 @@ export const zh = {
     loading: "类似设定载入中",
     onlyUnlockedShort: "只看未锁定",
     noneUnlocked: "没有未锁定的类似设定",
-    open: (id: number, name: string) => `看 #${id} ${name}`,
+    open: (label: string, name: string) => `看 ${label} ${name}`,
   },
 
   notify: {
     locked: "已锁定",
     unlocked: "已取消锁定",
+    adopted: "已领养",
+    available: "待领养",
     priceUp: "↑ 涨价",
     priceDown: "↓ 降价",
     dismiss: "忽略",
@@ -186,6 +192,7 @@ export const zh = {
 
   stats: {
     lockState: "锁定状态",
+    adoptionState: "领养状态",
     onceDistribution: "一次性支付价格分布",
     colorDistribution: "颜色分布",
     raceDistribution: "物种分布",
@@ -244,6 +251,8 @@ export const zh = {
   band: {
     copyright:
       "所有图片与文字素材均源自 Furmony（furmony.com），版权归原作者所有；本页面仅作浏览展示，不用于商业用途。",
+    copyrightStarfire:
+      "所有图片与文字素材均源自星火工坊（fur-starfire.com），版权归原作者所有；本页面仅作浏览展示，不用于商业用途。",
     codeBefore: "代码以",
     license: "MIT 协议",
     codeAfter: "开源",

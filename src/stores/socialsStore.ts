@@ -10,13 +10,20 @@ import {
   type SocialEntry,
   type SocialSearchEntry,
 } from "../data/socials";
+import { rebellionMode } from "./displayStore";
 
-const [socials, setSocials] = createSignal<Map<number, SocialEntry>>(new Map());
-const [socialSearch, setSocialSearch] = createSignal<
-  Map<number, SocialSearchEntry>
->(new Map());
+const EMPTY_SOCIALS = new Map<number, SocialEntry>();
+const EMPTY_SEARCH = new Map<number, SocialSearchEntry>();
+const [socialsBase, setSocialsBase] =
+  createSignal<Map<number, SocialEntry>>(EMPTY_SOCIALS);
+const [socialSearchBase, setSocialSearchBase] =
+  createSignal<Map<number, SocialSearchEntry>>(EMPTY_SEARCH);
 
-export { socials, socialSearch };
+// The owner accounts belong to Furmony's shelf, so rebellion mode hides them rather than
+// attaching a Furmony account to a Starfire listing that happens to share an id.
+export const socials = () => (rebellionMode() ? EMPTY_SOCIALS : socialsBase());
+export const socialSearch = () =>
+  rebellionMode() ? EMPTY_SEARCH : socialSearchBase();
 
 export async function loadSocials(): Promise<void> {
   try {
@@ -27,11 +34,11 @@ export async function loadSocials(): Promise<void> {
     if (!res.ok) throw new Error(`HTTP ${res.status} fetching socials.json`);
     const data: unknown = await res.json();
     const entries = parseSocials(data);
-    setSocials(entries);
-    setSocialSearch(toSearchMap(entries));
+    setSocialsBase(entries);
+    setSocialSearchBase(toSearchMap(entries));
   } catch (err) {
     console.error("[socials] load failed", err);
-    setSocials(new Map());
-    setSocialSearch(new Map());
+    setSocialsBase(new Map());
+    setSocialSearchBase(new Map());
   }
 }

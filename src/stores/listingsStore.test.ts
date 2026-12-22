@@ -4,6 +4,7 @@ import type { AdoptListing } from "../model/types";
 import type { ListAnswer } from "../data/api";
 import { tr } from "../i18n";
 import { SELF_COMMISSION_PAINTER_ID } from "../model/domain";
+import { rebellionMode, setRebellionMode } from "./displayStore";
 
 const readCache = vi.fn();
 const fetchAllListings = vi.fn();
@@ -11,12 +12,18 @@ const mergeListings = vi.fn();
 const notifyListingChanges = vi.fn();
 const cleanStaleWishlist = vi.fn();
 
-vi.mock("../data/listingCache", () => ({
-  readCache: () => readCache(),
-  mergeListings: (...args: unknown[]) =>
-    mergeListings(...(args as [AdoptListing[], AdoptListing[], string])),
+vi.mock("../data/listingCache", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../data/listingCache")>();
+  return {
+    readCache: () => readCache(),
+    mergeListings: (...args: unknown[]) => mergeListings(...args),
+    cacheHasSource: actual.cacheHasSource,
+    cacheMatches: actual.cacheMatches,
+  };
+});
+vi.mock("../data/api", () => ({
+  fetchAllListings: (...args: unknown[]) => fetchAllListings(...args),
 }));
-vi.mock("../data/api", () => ({ fetchAllListings: () => fetchAllListings() }));
 vi.mock("./wishlistStore", () => ({
   cleanStaleWishlist: (ids: Set<number>) => cleanStaleWishlist(ids),
 }));
@@ -42,6 +49,7 @@ const selfRow = row(1, SELF_COMMISSION_PAINTER_ID, "自设委托");
 const selfTranslated = row(1, SELF_COMMISSION_PAINTER_ID, "Self commission");
 
 beforeEach(() => {
+  setRebellionMode(false);
   readCache.mockReset().mockResolvedValue(null);
   fetchAllListings
     .mockReset()
@@ -50,6 +58,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ updated: [listedRow], changed: true });
   notifyListingChanges.mockReset();
+  cleanStaleWishlist.mockReset();
 });
 
 describe("loadData", () => {
@@ -82,7 +91,11 @@ describe("loadData", () => {
   });
 
   it("applies the same rule to a cache that still holds one", async () => {
-    readCache.mockResolvedValue({ rows: [selfRow, listedRow], lang: "zh" });
+    readCache.mockResolvedValue({
+      rows: [selfRow, listedRow],
+      lang: "zh",
+      source: "furmony",
+    });
     mergeListings.mockResolvedValue({ updated: [], changed: false });
     await loadData();
     expect(listings().map((l) => l.adoptId)).toEqual([2]);
@@ -91,7 +104,11 @@ describe("loadData", () => {
   // A wrong-language cache never paints and identical rows read as no change; the cold screen
   // takes the answer anyway.
   it("paints a cold screen when the merge sees no change", async () => {
-    readCache.mockResolvedValue({ rows: [listedRow], lang: "pa" });
+    readCache.mockResolvedValue({
+      rows: [listedRow],
+      lang: "pa",
+      source: "furmony",
+    });
     mergeListings.mockResolvedValue({ updated: [listedRow], changed: false });
     await loadData();
     expect(listings().map((l) => l.adoptId)).toEqual([2]);
@@ -101,7 +118,11 @@ describe("loadData", () => {
   // A notification offers a page the reader could open, so a piece they cannot reach stays out of
   // the comparison on both sides.
   it("leaves self-commission pieces out of the change comparison", async () => {
-    readCache.mockResolvedValue({ rows: [listedRow], lang: "zh" });
+    readCache.mockResolvedValue({
+      rows: [listedRow],
+      lang: "zh",
+      source: "furmony",
+    });
     fetchAllListings.mockResolvedValue({
       rows: [listedRow, selfRow],
       complete: true,
@@ -175,5 +196,44 @@ describe("loadData", () => {
   it("shows no dialog when every list answered", async () => {
     await loadData();
     expect(loadError()).toBeNull();
+  });
+
+  it("asks the Starfire provider when rebellion mode is on", async () => {
+    setRebellionMode(true);
+    await loadData();
+    expect(rebellionMode()).toBe(true);
+    expect(fetchAllListings).toHaveBeenCalledWith(
+      undefined,
+      expect.any(AbortSignal),
+      "zh",
+      "starfire",
+    );
+  });
+
+  it("does not paint a cache from another studio", async () => {
+    const starfireRow = { ...listedRow, source: "starfire" as const };
+    // Start from the Furmony shelf so the switch is a real source change, whatever the previous
+    // test left in the module.
+    setRebellionMode(false);
+    await loadData();
+    cleanStaleWishlist.mockReset();
+
+    setRebellionMode(true);
+    readCache.mockResolvedValue({
+      rows: [listedRow],
+      lang: "zh",
+      source: "furmony",
+    });
+    fetchAllListings.mockResolvedValue({
+      rows: [starfireRow],
+      complete: true,
+    });
+    mergeListings.mockResolvedValue({
+      updated: [starfireRow],
+      changed: true,
+    });
+    await loadData();
+    expect(listings()).toEqual([starfireRow]);
+    expect(cleanStaleWishlist).not.toHaveBeenCalled();
   });
 });

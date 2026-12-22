@@ -21,6 +21,14 @@ function listing(overrides: Partial<AdoptListing> = {}): AdoptListing {
   };
 }
 
+function starfire(overrides: Partial<AdoptListing> = {}): AdoptListing {
+  return listing({
+    source: "starfire",
+    fid: "FID.000117",
+    ...overrides,
+  });
+}
+
 // run a diff and return whatever it queued (one diff per test — the queue accumulates)
 function diff(oldRows: AdoptListing[], newRows: AdoptListing[]) {
   mod.notifyListingChanges(oldRows, newRows);
@@ -85,6 +93,41 @@ describe("notifyListingChanges", () => {
     ).toHaveLength(0);
   });
 
+  it("reports Starfire adoption changes as adoption notifications", () => {
+    const out = diff([starfire({ status: 0 })], [starfire({ status: 1 })]);
+    expect(out).toMatchObject([
+      { kind: "adoption", isAdopted: true, fid: "FID.000117" },
+    ]);
+  });
+
+  it("reports a Starfire listing becoming available again", () => {
+    const out = diff([starfire({ status: 1 })], [starfire({ status: 0 })]);
+    expect(out).toMatchObject([{ kind: "adoption", isAdopted: false }]);
+  });
+
+  it("reports a new Starfire listing that arrives adopted", () => {
+    const out = diff(
+      [starfire({ adoptId: 7 })],
+      [starfire({ adoptId: 8, status: 1 })],
+    );
+    expect(out).toMatchObject([{ kind: "adoption", isAdopted: true }]);
+  });
+
+  it("says nothing about a new Starfire listing that arrives available", () => {
+    expect(
+      diff([starfire({ adoptId: 7 })], [starfire({ adoptId: 8, status: 0 })]),
+    ).toHaveLength(0);
+  });
+
+  it("does not read Starfire's isLock field as a lock change", () => {
+    expect(
+      diff(
+        [starfire({ status: 0, isLock: 0 })],
+        [starfire({ status: 0, isLock: 2 })],
+      ),
+    ).toHaveLength(0);
+  });
+
   it("says nothing when the price is the same", () => {
     expect(diff([listing()], [listing()])).toHaveLength(0);
   });
@@ -114,16 +157,37 @@ describe("notifyListingChanges", () => {
 });
 
 describe("notification persistence", () => {
-  it("keeps the queue across a reload", async () => {
+  it("keeps the queue and fid across a reload", async () => {
     diff(
-      [listing({ isLock: 0, nonrecurringExpense: 30800 })],
-      [listing({ isLock: 2, nonrecurringExpense: 33000 })],
+      [
+        listing({
+          fid: "FID.000117",
+          isLock: 0,
+          nonrecurringExpense: 30800,
+        }),
+      ],
+      [
+        listing({
+          fid: "FID.000117",
+          isLock: 2,
+          nonrecurringExpense: 33000,
+        }),
+      ],
     );
     vi.resetModules();
     const reloaded = await import("./notificationStore");
     expect(reloaded.getNotifications()).toMatchObject([
-      { kind: "lock", isLocked: true },
-      { kind: "price", from: 30800, to: 33000 },
+      { kind: "lock", isLocked: true, fid: "FID.000117" },
+      { kind: "price", from: 30800, to: 33000, fid: "FID.000117" },
+    ]);
+  });
+
+  it("keeps a Starfire adoption notification with its fid across a reload", async () => {
+    diff([starfire({ status: 0 })], [starfire({ status: 1 })]);
+    vi.resetModules();
+    const reloaded = await import("./notificationStore");
+    expect(reloaded.getNotifications()).toMatchObject([
+      { kind: "adoption", isAdopted: true, fid: "FID.000117" },
     ]);
   });
 

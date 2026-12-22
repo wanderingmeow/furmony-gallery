@@ -5,21 +5,43 @@
 //
 // Opening the database and running transactions lives in idb.ts. Fetching from the API lives
 // in api.ts.
-import type { AdoptListing } from "../model/types";
+import type { AdoptListing, ListingSource } from "../model/types";
+import { DEFAULT_SOURCE, isListingSource } from "../model/listingSources";
 import { urlPath } from "./image";
 import {
   LISTINGS_STORE,
   LANG_KEY,
   ORDER_KEY,
+  SOURCE_KEY,
   clearStore,
   readAll,
   replaceAll,
 } from "./idb";
 
-/** The saved rows and the language they were answered in. */
+/** The saved rows, the language they were answered in, and the studio they came from. */
 export interface Cache {
   rows: AdoptListing[];
   lang: string;
+  source: ListingSource;
+}
+
+/** Whether the cache belongs to this studio. */
+export function cacheHasSource(
+  cache: Cache | null,
+  source: ListingSource,
+): cache is Cache {
+  return cache !== null && cache.source === source;
+}
+
+/** Whether the cache can paint for this load: right studio, and the language when the provider
+ *  answers in languages. */
+export function cacheMatches(
+  cache: Cache | null,
+  lang: string,
+  source: ListingSource,
+  requireLang: boolean,
+): cache is Cache {
+  return cacheHasSource(cache, source) && (!requireLang || cache.lang === lang);
 }
 
 export async function readCache(): Promise<Cache | null> {
@@ -46,7 +68,16 @@ export async function readCache(): Promise<Cache | null> {
     if (rows.length === 0) return null;
     // A cache written before the language was recorded reads as the language the data is in.
     const lang = all.get(LANG_KEY);
-    return { rows, lang: typeof lang === "string" ? lang : "zh" };
+    // A cache written before the source was recorded is Furmony's. A cache that names an
+    // unknown studio cannot paint for any provider, so it is ignored.
+    const rawSource = all.get(SOURCE_KEY);
+    const source = rawSource === undefined ? DEFAULT_SOURCE : rawSource;
+    if (!isListingSource(source)) return null;
+    return {
+      rows,
+      lang: typeof lang === "string" ? lang : "zh",
+      source,
+    };
   } catch {
     return null;
   }
@@ -56,26 +87,32 @@ export async function readCache(): Promise<Cache | null> {
  * The saved rows, when they were answered in `lang`.
  *
  * The API writes names and descriptions in the language the request asked for, so a cache kept in
- * another language holds the wrong words. A cache that carries no language is treated the same way,
- * and the next save fills it in.
+ * another language holds the wrong words. A cache that carries no language is read as Chinese, the
+ * language the data was saved in before languages were recorded, and the next save fills it in.
  */
 export async function loadListings(
   lang: string,
+  source: ListingSource = DEFAULT_SOURCE,
 ): Promise<AdoptListing[] | null> {
   const cache = await readCache();
-  return cache && cache.lang === lang ? cache.rows : null;
+  return cacheMatches(cache, lang, source, true) ? cache.rows : null;
 }
 
 export async function saveListings(
   listings: AdoptListing[],
   lang: string,
+  source: ListingSource = DEFAULT_SOURCE,
 ): Promise<void> {
   try {
     const entries: [string | number, unknown][] = listings.map((l) => [
       l.adoptId,
       l,
     ]);
-    entries.push([ORDER_KEY, listings.map((l) => l.adoptId)], [LANG_KEY, lang]);
+    entries.push(
+      [ORDER_KEY, listings.map((l) => l.adoptId)],
+      [LANG_KEY, lang],
+      [SOURCE_KEY, source],
+    );
     await replaceAll(LISTINGS_STORE, entries);
   } catch {
     /* ignore */
@@ -144,9 +181,13 @@ export async function mergeListings(
   newRows: AdoptListing[],
   lang: string,
   stillCurrent: () => boolean = () => true,
-  opts: { complete?: boolean; coldScreen?: boolean } = {},
+  opts: {
+    complete?: boolean;
+    coldScreen?: boolean;
+    source?: ListingSource;
+  } = {},
 ): Promise<{ updated: AdoptListing[]; changed: boolean }> {
-  const { complete = true, coldScreen = false } = opts;
+  const { complete = true, coldScreen = false, source = DEFAULT_SOURCE } = opts;
   if (!stillCurrent()) return { updated: old, changed: false };
   const shape = (l: AdoptListing): string => fingerprint(untranslated(l));
   const byId = new Map(
@@ -179,7 +220,7 @@ export async function mergeListings(
   // Half an answer would drop rows from the saved copy and from every later visit. `coldScreen`
   // rewrites even when nothing moved: the screen is cold and the table carries another language.
   if ((changed || coldScreen) && complete) {
-    await saveListings(updated, lang);
+    await saveListings(updated, lang, source);
   }
 
   return { updated, changed };

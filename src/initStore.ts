@@ -8,11 +8,14 @@ import { sortFromQuery } from "./model/filter";
 import { loadSession } from "./stores/sessionStore";
 import { loadPush } from "./stores/pushStore";
 import { loadWishlist } from "./stores/wishlistStore";
-import { loadData } from "./stores/listingsStore";
+import { loadData, listings } from "./stores/listingsStore";
 import { loadSocials } from "./stores/socialsStore";
 import { loadDebuts } from "./stores/debutsStore";
 import { probeAvif } from "./data/image";
+import { providerForMode, providerHasLanguages } from "./data/listingProviders";
+import { rememberWords } from "./model/translatedText";
 import { applyDocumentLocale, requestedLocale } from "./i18n";
+import { rebellionMode } from "./stores/displayStore";
 
 export function initStore(): void {
   // First, because the answer comes a task later and every address written after it can then ask
@@ -41,6 +44,21 @@ export function initStore(): void {
       on(
         requestedLocale,
         () => {
+          const provider = providerForMode(rebellionMode());
+          if (providerHasLanguages(provider)) {
+            void loadData();
+          } else {
+            rememberWords(listings(), requestedLocale());
+          }
+        },
+        { defer: true },
+      ),
+    );
+    createEffect(
+      on(
+        rebellionMode,
+        () => {
+          loadWishlist();
           void loadData();
         },
         { defer: true },

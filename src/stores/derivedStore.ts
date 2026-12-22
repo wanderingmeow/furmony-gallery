@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import type { AdoptListing } from "../model/types";
 import { compute, hasSocial } from "../model/filter";
-import { colorNames, countedRaceName, isLocked } from "../model/domain";
+import { colorNames, countedRaceName, isUnavailable } from "../model/domain";
 import { COLOR_ORDER, inOrder, RACE_ORDER } from "../i18n/glossary";
 import type { PriceRange } from "../model/priceRange";
 import {
@@ -41,6 +41,7 @@ import {
 import { wishlist } from "./wishlistStore";
 import { socialSearch } from "./socialsStore";
 import { debuts, hasDebutAlbum } from "./debutsStore";
+import { rebellionMode } from "./displayStore";
 import {
   askFailure,
   picture,
@@ -90,6 +91,8 @@ export let emptyState: () => EmptyChoice | null;
  * `band` is the price range to run with. The default is the one on screen; the price facet passes
  * null to get the same list with its own filter left out.
  */
+const NO_COLORS = new Set<string>();
+
 export function listFilterBase(band: PriceRange | null = price.effective()) {
   return {
     rows: listings(),
@@ -97,7 +100,9 @@ export function listFilterBase(band: PriceRange | null = price.effective()) {
     // together. The other filters still apply, because the reader can reach their panel.
     tab: pictureAnswers() ? "all" : tab(),
     sort: sortMode(),
-    colors: selectedColors(),
+    // Starfire has no colour field, so the hidden colour panel's stored picks must not filter
+    // the rebellion shelf.
+    colors: rebellionMode() ? NO_COLORS : selectedColors(),
     races: selectedRaces(),
     wishlist: wishlist(),
     socials: socialSearch(),
@@ -123,12 +128,16 @@ createRoot(() => {
   socialCount = createMemo(
     () => listings().filter((l) => hasSocial(l.adoptId, socialSearch())).length,
   );
-  socialFilterOn = createMemo(() => socialOnly() && socialsReady());
+  socialFilterOn = createMemo(
+    () => !rebellionMode() && socialOnly() && socialsReady(),
+  );
   debutsReady = createMemo(() => debuts().size > 0);
   debutCount = createMemo(
     () => listings().filter((l) => hasDebutAlbum(l.adoptId)).length,
   );
-  debutFilterOn = createMemo(() => debutOnly() && debutsReady());
+  debutFilterOn = createMemo(
+    () => !rebellionMode() && debutOnly() && debutsReady(),
+  );
 
   /** The model's own order. `only` filters, it does not order: without this the hits come back
    *  in feed order and the ranking the reader asked for is gone. */
@@ -222,9 +231,11 @@ createRoot(() => {
 
   countAll = createMemo(() => listings().length);
   countUnlocked = createMemo(
-    () => listings().filter((l) => !isLocked(l)).length,
+    () => listings().filter((l) => !isUnavailable(l)).length,
   );
-  countLocked = createMemo(() => listings().filter((l) => isLocked(l)).length);
+  countLocked = createMemo(
+    () => listings().filter((l) => isUnavailable(l)).length,
+  );
   // A wishlist outlives the feed: it keeps ids that are no longer on the shelf, and the tab
   // counts what it can actually show.
   wishlistCount = createMemo(() => {
@@ -235,7 +246,9 @@ createRoot(() => {
   emptyState = createMemo(() => {
     const query = searchText().trim();
     const picked =
-      selectedColors().size + selectedRaces().size + (price.on() ? 1 : 0);
+      (rebellionMode() ? 0 : selectedColors().size) +
+      selectedRaces().size +
+      (price.on() ? 1 : 0);
     const say = picture.on() ? pictureMeaning() : "nothing";
     return pickEmptyState({
       loadFailed: fetchFailed(),
@@ -303,7 +316,7 @@ export function applyEmptyAction(action: EmptyAction): void {
  *  storage with nothing to filter on. */
 export function filtersOnCount(): number {
   return (
-    selectedColors().size +
+    (rebellionMode() ? 0 : selectedColors().size) +
     selectedRaces().size +
     (socialFilterOn() ? 1 : 0) +
     (debutFilterOn() ? 1 : 0) +

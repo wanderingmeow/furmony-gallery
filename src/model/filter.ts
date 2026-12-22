@@ -10,7 +10,10 @@ import {
   countedRaceName,
   displayPrice,
   formatPrice,
-  isLocked,
+  isUnavailable,
+  listingIdLabel,
+  shelfStatusLabel,
+  type ShelfMode,
 } from "./domain";
 import { keepsByPrice, type PriceRange } from "./priceRange";
 
@@ -72,7 +75,7 @@ export function orderLabel(a: {
   if (a.ranked || !a.item) return "";
   if (a.sort === "priceAsc" || a.sort === "priceDesc")
     return formatPrice(displayPrice(a.item));
-  return a.day || `#${a.item.adoptId}`;
+  return a.day || listingIdLabel(a.item);
 }
 
 const TAB_KEY = {
@@ -82,7 +85,15 @@ const TAB_KEY = {
   wishlist: "tab.wish",
 } as const;
 
-export const tabLabel = (tab: FilterTab): string => tr(TAB_KEY[tab]);
+export const tabLabel = (
+  tab: FilterTab,
+  shelf: ShelfMode = "furmony",
+): string => {
+  if (tab === "unlocked")
+    return shelfStatusLabel(shelf, "available", "tab.unlocked");
+  if (tab === "locked") return shelfStatusLabel(shelf, "adopted", "tab.locked");
+  return tr(TAB_KEY[tab]);
+};
 
 export interface ComputeOptions {
   rows: AdoptListing[];
@@ -193,10 +204,10 @@ export function compute(o: ComputeOptions): AdoptListing[] {
 
   switch (tab) {
     case "unlocked":
-      result = result.filter((l) => !isLocked(l));
+      result = result.filter((l) => !isUnavailable(l));
       break;
     case "locked":
-      result = result.filter((l) => isLocked(l));
+      result = result.filter(isUnavailable);
       break;
     case "wishlist":
       // The 收藏 tab keeps the order it was added in whatever `keepOrder` says: that order is
