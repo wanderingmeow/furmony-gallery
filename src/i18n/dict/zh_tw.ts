@@ -55,6 +55,7 @@ export const zh_tw: Dict = {
     socialMissing: "主人帳號的資料沒有載入成功，這個篩選暫時用不了。",
     debutOnly: "只顯示有出場照的",
     debutNote: (n: number) => `查得到出場照的只有 ${n} 隻，正在手動補充中…`,
+    starfireDebutNote: (n: number) => `星火工坊裡有 ${n} 隻設定帶出場照。`,
     debutMissing: "出場照的資料沒有載入成功，這個篩選暫時用不了。",
     onlyUnlocked: "只顯示還沒被鎖定的設定",
     priceRange: "價格區間",
@@ -83,6 +84,7 @@ export const zh_tw: Dict = {
     deposit: "定金",
     created: "上架時間",
     updated: "更新時間",
+    adoptionOpens: "開放時間",
     note: "備註",
     description: "詳細描述",
     translate: "機器翻譯這段介紹",
@@ -295,5 +297,13 @@ export const zh_tw: Dict = {
     /** The dialog a failed load opens: a title, then what to do about it. */
     loadTitle: "列表獲取失敗",
     loadLine: "螢幕上的內容可能不太全，再試試看",
+  },
+
+  commission: {
+    fullSuitOnly: "僅支援全裝委託",
+    fullHalfHead: "支援全裝／半裝／單頭委託",
+    halfSuitOnly: "僅支援半裝委託",
+    headOnly: "僅支援單頭委託",
+    fullOrHead: "支援全裝／單頭委託",
   },
 };

@@ -21,7 +21,9 @@ import type { LockFilter } from "./model/statistics";
 import { NotificationCenter } from "./components/ui/NotificationCenter";
 import { tr } from "./i18n";
 import { appSheetReady } from "./draw/appSheet";
-import { loadData, loadError, setLoadError } from "./stores/listingsStore";
+import { loadError, setLoadError } from "./stores/listingsStore";
+import { loadListingsAndDebuts } from "./stores/reload";
+import { useRebelQuerySync } from "./hooks/useRebelQuerySync";
 import { StorageWarning } from "./components/ui/StorageWarning";
 import { Dialog } from "./components/ui/Dialog";
 import { heldLast } from "./components/ui/overlay";
@@ -45,6 +47,8 @@ function Shell() {
   // one value and it survives opening and closing the sheet.
   const [mode, setMode] = createSignal<LockFilter>("all");
   const closeSheet = () => navigate(homePath(), { scroll: false });
+
+  useRebelQuerySync();
 
   onMount(() => {
     // The saved image URLs load first, so the listings that follow find the cache warm.
@@ -106,7 +110,7 @@ function Shell() {
               tone: "recommended",
               onPress: () => {
                 setLoadError(null);
-                void loadData();
+                loadListingsAndDebuts();
               },
             },
             {

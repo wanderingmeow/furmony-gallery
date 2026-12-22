@@ -48,6 +48,7 @@ describe("listing source metadata", () => {
       showPainterAvatar: false,
       sortDetailPictures: true,
       unavailableByAdopted: false,
+      searchIdFromFid: false,
       officialLink: "switch",
     });
     expect(sourceMeta(SOURCE_STARFIRE)).toMatchObject({
@@ -55,6 +56,7 @@ describe("listing source metadata", () => {
       showPainterAvatar: true,
       sortDetailPictures: false,
       unavailableByAdopted: true,
+      searchIdFromFid: true,
       officialLink: "always",
     });
   });

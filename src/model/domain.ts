@@ -124,6 +124,17 @@ export function listingIdLabel(listing: AdoptListing): string {
   return listingIdFromFid(listing.fid, listing.adoptId);
 }
 
+/** The prefixes a reader's digit-only id search compares against. Furmony searches its adoptId;
+ *  Starfire searches the FID digits, with and without leading zeros. */
+export function listingSearchIdPrefixes(listing: AdoptListing): string[] {
+  if (!sourceMeta(listing.source).searchIdFromFid)
+    return [String(listing.adoptId)];
+  const normalized = listingIdFromFid(listing.fid, listing.adoptId).slice(1);
+  const raw =
+    typeof listing.fid === "string" ? listing.fid.match(/\d+/)?.[0] : undefined;
+  return raw && raw !== normalized ? [normalized, raw] : [normalized];
+}
+
 export function displayPrice(listing: AdoptListing): number {
   return listing.nonrecurringExpense ?? 0;
 }
@@ -132,15 +143,19 @@ export function isAdopted(listing: AdoptListing): boolean {
   return listing.status === 1;
 }
 
-/** The one word the 状态 row shows. The studio posts the album of the debut day itself, and it posts
- *  it once the piece is sold, so a listing with an album is sold: `status` and `isLock` both lag
- *  behind. Display only - the tab counts and the notification rules keep reading `isAdopted` and
- *  `isLocked`. */
+/** The one word the 状态 row shows. On Furmony, the studio posts the album of the debut day itself,
+ *  and it posts it once the piece is sold, so a listing with an album is sold: `status` and
+ *  `isLock` both lag behind. Starfire's adoption is its status alone; factory photos do not imply
+ *  adoption. Display only - the tab counts and the notification rules keep reading `isAdopted`
+ *  and `isLocked`. */
 export function shownStatus(
   listing: AdoptListing,
   hasDebut: boolean,
 ): "open" | "locking" | "locked" | "adopted" {
-  if (isAdopted(listing) || hasDebut) return "adopted";
+  const adopted =
+    isAdopted(listing) ||
+    (!sourceMeta(listing.source).unavailableByAdopted && hasDebut);
+  if (adopted) return "adopted";
   if (isCommittedLock(listing)) return "locked";
   if (isLocked(listing)) return "locking";
   return "open";

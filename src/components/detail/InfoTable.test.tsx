@@ -183,6 +183,48 @@ describe("the 状态 row", () => {
     expect(draw(paid, "en").host.textContent).toContain("Locked");
     expect(draw(free, "en").host.textContent).toContain("Open");
   });
+
+  it("adds the commission type tag beside the status", () => {
+    const listing = { ...row(50), commissionType: "2" } as AdoptListing;
+    const { host } = draw(listing, "en");
+    expect(statusRow(host)).toEqual(["Open", "Full, half, or head only"]);
+  });
+
+  it("omits a commission tag the dict does not know", () => {
+    const listing = { ...row(51), commissionType: "99" } as AdoptListing;
+    const { host } = draw(listing, "en");
+    expect(statusRow(host)).toEqual(["Open"]);
+  });
+});
+
+describe("the open time row", () => {
+  const time = "2026-11-11 10:00:00";
+
+  it("shows the opening time for an available listing", () => {
+    const listing = { ...row(60), status: 0, openTime: time } as AdoptListing;
+    const { host } = draw(listing, "zh");
+    expect(host.textContent).toContain("开放时间");
+    expect(host.textContent).toContain(time);
+  });
+
+  it("shows the opening time for an adopted listing too", () => {
+    const listing = { ...row(61), status: 1, openTime: time } as AdoptListing;
+    const { host } = draw(listing, "zh");
+    expect(host.textContent).toContain("开放时间");
+    expect(host.textContent).toContain(time);
+  });
+
+  it("shows the English label too", () => {
+    const listing = { ...row(62), status: 1, openTime: time } as AdoptListing;
+    const { host } = draw(listing, "en");
+    expect(host.textContent).toContain("Open time");
+  });
+
+  it("leaves the row out when the listing has no open time", () => {
+    const listing = { ...row(64), status: 1 } as AdoptListing;
+    const { host } = draw(listing, "zh");
+    expect(host.textContent).not.toContain("开放时间");
+  });
 });
 
 describe("the description row", () => {

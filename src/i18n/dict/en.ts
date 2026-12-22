@@ -74,6 +74,8 @@ export const en: Dict = {
     debutOnly: "Debut photos only",
     debutNote: (n: number) =>
       `Only ${countOf(n, "listing")} ${n === 1 ? "has" : "have"} debut photos so far; more are added by hand.`,
+    starfireDebutNote: (n: number) =>
+      `${countOf(n, "listing")} in Starfire Workshop ${n === 1 ? "has" : "have"} debut photos.`,
     debutMissing:
       "The debut photos did not load, so this filter is unavailable.",
     socialMissing:
@@ -108,6 +110,7 @@ export const en: Dict = {
      *  date it is. */
     created: "Listed",
     updated: "Updated",
+    adoptionOpens: "Open time",
     note: "Notes",
     description: "Description",
     translate: "Machine-translate this description",
@@ -334,5 +337,13 @@ export const en: Dict = {
     /** The dialog a failed load opens: a title, then what to do about it. */
     loadTitle: "List fetch failed",
     loadLine: "What's on screen may be incomplete. Try again.",
+  },
+
+  commission: {
+    fullSuitOnly: "Full suit only",
+    fullHalfHead: "Full, half, or head only",
+    halfSuitOnly: "Half suit only",
+    headOnly: "Head only",
+    fullOrHead: "Full suit or head only",
   },
 };

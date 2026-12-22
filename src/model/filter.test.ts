@@ -483,6 +483,48 @@ describe("compute - search", () => {
       ),
     ).toEqual([]);
   });
+
+  it("Starfire digit query matches the FID, not the internal adoptId", () => {
+    const rows = [
+      listing(125, { fid: "FID.000117", source: "starfire" }),
+      listing(117, { fid: "FID.000125", source: "starfire" }),
+    ];
+    const query = (q: string) =>
+      ids(
+        compute({
+          rows,
+          tab: "all",
+          sort: "timeAsc",
+          colors: EMPTY,
+          races: EMPTY,
+          query: q,
+          wishlist: EMPTY_MAP,
+        }),
+      );
+    expect(query("117"), "FID digits").toEqual([125]);
+    expect(query("#117"), "display label").toEqual([125]);
+    expect(query("11"), "prefix of FID digits").toEqual([125]);
+    expect(query("000117"), "raw FID digits").toEqual([125]);
+    expect(query("125"), "FID 000125 belongs to listing 117").toEqual([117]);
+  });
+
+  it("Starfire full FID and normalized FID are searchable as text", () => {
+    const rows = [listing(125, { fid: "FID.000117", source: "starfire" })];
+    const query = (q: string) =>
+      ids(
+        compute({
+          rows,
+          tab: "all",
+          sort: "timeAsc",
+          colors: EMPTY,
+          races: EMPTY,
+          query: q,
+          wishlist: EMPTY_MAP,
+        }),
+      );
+    expect(query("FID.000117")).toEqual([125]);
+    expect(query("fid.117")).toEqual([125]);
+  });
 });
 
 describe("compute - socials search", () => {

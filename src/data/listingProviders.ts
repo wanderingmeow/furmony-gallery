@@ -6,17 +6,18 @@ import type {
   ListingSource,
 } from "../model/types";
 import { mapStarfireListing } from "./starfire";
+import { STARFIRE_SHOP_LIST_URL } from "./starfireApi";
+import { API_PAGE_SIZE } from "./apiConfig";
 import { SOURCE_FURMONY, SOURCE_STARFIRE } from "../model/listingSources";
 
 const OFFICIAL = "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list";
 const OFFICIAL_SERIES =
   "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list";
-const STARFIRE = "https://fur-starfire.com/prod-api/cshop/shop/list";
 const REPO = "wanderingmeow/furmony-gallery";
 const BRANCH = "static";
 
 // The official API sends only 10 rows unless the request states its size.
-export const LIST_PAGE_SIZE = 2000;
+export const LIST_PAGE_SIZE = API_PAGE_SIZE;
 
 const MIRROR_HOSTS = [
   "testingcf.jsdelivr.net",
@@ -82,7 +83,7 @@ export const LISTING_PROVIDERS = {
   },
   starfire: {
     source: SOURCE_STARFIRE,
-    endpointGroups: [{ urls: [STARFIRE] }],
+    endpointGroups: [{ urls: [STARFIRE_SHOP_LIST_URL] }],
     paginates: true,
     hasLanguages: false,
     requestInit: () => ({ referrerPolicy: "no-referrer" }),

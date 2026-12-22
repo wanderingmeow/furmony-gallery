@@ -3,8 +3,7 @@
 // it without a second model.
 import type { AdoptListing, DetailVo } from "../model/types";
 import { SOURCE_STARFIRE } from "../model/listingSources";
-
-const STARFIRE_API = "https://fur-starfire.com/prod-api";
+import { STARFIRE_API_BASE } from "./starfireApi";
 
 export interface StarfireShopRow {
   id: number;
@@ -24,8 +23,9 @@ export interface StarfireShopRow {
     name?: string;
     avatar?: string;
   } | null;
+  /** The time the shop opens this listing for adoption, not the time it was adopted. */
   adoptionTime?: string | null;
-  commissionType?: number | null;
+  commissionType?: string | number | null;
   estimatedCost?: number | null;
   status?: string | number | null;
   createTime?: string;
@@ -33,10 +33,10 @@ export interface StarfireShopRow {
   remark?: string | null;
 }
 
-function assetUrl(path: string | undefined): string | undefined {
+export function assetUrl(path: string | undefined): string | undefined {
   if (!path) return undefined;
   if (/^https?:\/\//i.test(path)) return path;
-  return `${STARFIRE_API}${path.startsWith("/") ? path : `/${path}`}`;
+  return `${STARFIRE_API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 const BLOCK_TAGS = new Set([
@@ -150,6 +150,11 @@ export function mapStarfireListing(raw: unknown): AdoptListing {
   const estimatedCost = asFiniteNumber(row.estimatedCost) ?? 0;
   const status = row.status === 2 || row.status === "2" ? 1 : 0;
   const speciesName = asString(species?.name);
+  const commissionType =
+    typeof row.commissionType === "string" ||
+    typeof row.commissionType === "number"
+      ? String(row.commissionType)
+      : undefined;
 
   return {
     adoptId: id,
@@ -177,6 +182,8 @@ export function mapStarfireListing(raw: unknown): AdoptListing {
     detailDescription: htmlToPlainText(asString(character?.description)),
     createTime: asString(row.createTime),
     updateTime: asString(row.updateTime),
+    openTime: asString(row.adoptionTime),
+    commissionType,
     remark: asString(row.remark),
     harmonyAdoptDetails: details,
     source: SOURCE_STARFIRE,

@@ -59,6 +59,7 @@ export const zh = {
     socialMissing: "主人账号的资料没有加载成功，这个筛选暂时用不了。",
     debutOnly: "只显示有出场照的",
     debutNote: (n: number) => `查得到出场照的只有 ${n} 只，正在手动补充中…`,
+    starfireDebutNote: (n: number) => `星火工坊里有 ${n} 只设定带出场照。`,
     debutMissing: "出场照的资料没有加载成功，这个筛选暂时用不了。",
     onlyUnlocked: "只显示还没被锁定的设定",
     priceRange: "价格区间",
@@ -89,6 +90,7 @@ export const zh = {
      *  own here, so this wording is ours. 创建时间 leaves open whose time it is. */
     created: "上架时间",
     updated: "更新时间",
+    adoptionOpens: "开放时间",
     note: "备注",
     description: "详细描述",
     translate: "机器翻译这段介绍",
@@ -328,5 +330,13 @@ export const zh = {
     /** The dialog a failed load opens: a title, then what to do about it. */
     loadTitle: "列表获取失败",
     loadLine: "屏上的内容可能不太全，再试试看",
+  },
+
+  commission: {
+    fullSuitOnly: "仅支持全装委托",
+    fullHalfHead: "支持全装/半装/单头委托",
+    halfSuitOnly: "仅支持半装委托",
+    headOnly: "仅支持单头委托",
+    fullOrHead: "支持全装/单头委托",
   },
 };

@@ -8,6 +8,7 @@ import {
   DollarOutlined,
 } from "@ant-design/icons-svg";
 import { FilterPanel, priceIcon, timeIcon } from "./FilterPanel";
+import { setRebellionMode } from "../../stores/displayStore";
 
 const facts = vi.hoisted(() => ({
   colors: new Set<string>(),
@@ -154,6 +155,7 @@ afterEach(() => {
   facts.ready = true;
   facts.semantic = false;
   facts.changed = false;
+  setRebellionMode(false);
 });
 
 describe("FilterPanel", () => {
@@ -270,6 +272,15 @@ describe("FilterPanel", () => {
     expect(host.textContent).toContain(
       "查得到出场照的只有 21 只，正在手动补充中…",
     );
+  });
+
+  it("shows the 出场照 switch in rebellion mode with the Starfire note", () => {
+    setRebellionMode(true);
+    draw();
+    expect(host.textContent).toContain("星火工坊里有 21 只设定带出场照。");
+    expect(host.textContent).not.toContain("只显示有主人账号的");
+    const sw = switchByLabel("只显示有出场照的");
+    expect(sw.disabled).toBe(false);
   });
 
   // The albums come from a file the build writes, so a missing file is the same case as for

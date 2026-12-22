@@ -19,7 +19,8 @@ import {
   type EmptyState as EmptyChoice,
 } from "../model/emptyState";
 import { createPriceFacet, type PriceFacet } from "./priceFacet";
-import { fetchFailed, listings, loadData } from "./listingsStore";
+import { fetchFailed, listings } from "./listingsStore";
+import { loadListingsAndDebuts } from "./reload";
 import {
   DEFAULT_SORT,
   debutOnly,
@@ -71,7 +72,7 @@ export let socialCount: () => number;
  *  every listing, so a switch left on would empty the page. A switch on with nothing to filter on
  *  is not on. */
 export let socialFilterOn: () => boolean;
-/** Whether debuts.json brought in anything usable. */
+/** Whether the current shelf's debut pictures brought in anything usable. */
 export let debutsReady: () => boolean;
 /** How many listings on the shelf have a debut album. The panel names this number before the
  *  switch cuts the list down to it. */
@@ -135,9 +136,7 @@ createRoot(() => {
   debutCount = createMemo(
     () => listings().filter((l) => hasDebutAlbum(l.adoptId)).length,
   );
-  debutFilterOn = createMemo(
-    () => !rebellionMode() && debutOnly() && debutsReady(),
-  );
+  debutFilterOn = createMemo(() => debutOnly() && debutsReady());
 
   /** The model's own order. `only` filters, it does not order: without this the hits come back
    *  in feed order and the ranking the reader asked for is gone. */
@@ -297,7 +296,7 @@ export function applyEmptyAction(action: EmptyAction): void {
       });
       return;
     case "retry":
-      void loadData();
+      loadListingsAndDebuts();
       return;
     case "retryAsk":
       // The words stay in the input: the service never saw them.

@@ -306,14 +306,17 @@ function OwnerBlock() {
   );
 }
 
-/** The debut-picture switch. The album of the day a listing first appeared comes from the studio's
- *  Bilibili post, which the build reads into `debuts.json`: a listing without one may simply have
- *  had no album posted, so the line names how many the build found. With the file missing the row
- *  is gray, the list unfiltered, and a switch left on is kept. */
+/** The debut-picture switch. Furmony's album comes from the studio's Bilibili post read into
+ *  debuts.json; Starfire's comes from its factory-photo and fursuit-display API. A listing without
+ *  one may simply have had no album posted, so the line names how many the current shelf found.
+ *  While the list is missing the row is gray, the list unfiltered, and a switch left on is kept. */
 function DebutBlock() {
   const note = () =>
     debutsReady()
-      ? tr("filter.debutNote", debutCount())
+      ? tr(
+          rebellionMode() ? "filter.starfireDebutNote" : "filter.debutNote",
+          debutCount(),
+        )
       : tr("filter.debutMissing");
   return (
     <div class={PANEL_BLOCK}>
@@ -369,12 +372,12 @@ export function FilterPanel() {
           <span class="w-4 text-center">{RACE_ICON[v] ?? "❔"}</span>
         )}
       />
-      {/* Owner accounts and debut albums are Furmony's, so both rows disappear with the mode
-          and the filters behind them stay off (see derivedStore). */}
+      {/* Owner accounts are Furmony's, so that row disappears with the mode and the filter behind
+          it stays off (see derivedStore). Debut photos exist on both shelves. */}
       <Show when={!rebellionMode()}>
         <OwnerBlock />
-        <DebutBlock />
       </Show>
+      <DebutBlock />
       <PriceRangeBlock />
       <ResetRow changed={filtersChanged} onReset={resetFilters} />
     </div>

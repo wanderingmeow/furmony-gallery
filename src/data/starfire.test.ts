@@ -68,6 +68,23 @@ describe("mapStarfireListing", () => {
     expect(mapStarfireListing(raw({ status: 2 })).status).toBe(1);
   });
 
+  it("maps the adoption time and commission type", () => {
+    const mapped = mapStarfireListing(
+      raw({
+        adoptionTime: "2026-11-11 10:00:00",
+        commissionType: "2",
+      }),
+    );
+    expect(mapped.openTime).toBe("2026-11-11 10:00:00");
+    expect(mapped.commissionType).toBe("2");
+  });
+
+  it("reads a numeric commission type as the dict value string", () => {
+    expect(mapStarfireListing(raw({ commissionType: 5 })).commissionType).toBe(
+      "5",
+    );
+  });
+
   it("splits comma-separated images and keeps them in detail order", () => {
     const mapped = mapStarfireListing(
       raw({
@@ -121,6 +138,8 @@ describe("mapStarfireListing", () => {
       species: { name: false },
       estimatedCost: "free",
       status: null,
+      adoptionTime: 123,
+      commissionType: { value: 1 },
       createTime: 123,
       updateTime: {},
       remark: [],
@@ -142,6 +161,8 @@ describe("mapStarfireListing", () => {
     expect(mapped.detailDescription).toBeUndefined();
     expect(mapped.createTime).toBeUndefined();
     expect(mapped.updateTime).toBeUndefined();
+    expect(mapped.openTime).toBeUndefined();
+    expect(mapped.commissionType).toBeUndefined();
     expect(mapped.remark).toBeUndefined();
   });
 });

@@ -24,6 +24,8 @@ export interface ListingSourceMeta {
   readonly sortDetailPictures: boolean;
   /** Whether unavailable means adopted (`status === 1`) rather than Furmony's lock. */
   readonly unavailableByAdopted: boolean;
+  /** Whether a reader's id search matches the FID digits instead of the internal adoptId. */
+  readonly searchIdFromFid: boolean;
 }
 
 export const SOURCE_FURMONY: ListingSource = "furmony";
@@ -40,6 +42,7 @@ const FURMONY: ListingSourceMeta = {
   showPainterAvatar: false,
   sortDetailPictures: true,
   unavailableByAdopted: false,
+  searchIdFromFid: false,
 };
 
 const STARFIRE: ListingSourceMeta = {
@@ -51,6 +54,7 @@ const STARFIRE: ListingSourceMeta = {
   showPainterAvatar: true,
   sortDetailPictures: false,
   unavailableByAdopted: true,
+  searchIdFromFid: true,
 };
 
 export const SOURCE_META: Record<ListingSource, ListingSourceMeta> = {

@@ -12,6 +12,7 @@ import {
   formatPrice,
   isUnavailable,
   listingIdLabel,
+  listingSearchIdPrefixes,
   shelfStatusLabel,
   type ShelfMode,
 } from "./domain";
@@ -145,23 +146,36 @@ const SORTS: Record<SortMode, (a: AdoptListing, b: AdoptListing) => number> = {
 };
 
 /** The text match. Digits open two extra doors - a partial 编号 and a partial handle - because
- *  those are what people type from memory, and both are matched as prefixes, not substrings. */
+ *  those are what people type from memory, and both are matched as prefixes, not substrings. On
+ *  Starfire the 编号 is the FID, not the internal shop row id. */
 function matchesQuery(query: string, socials?: Map<number, SocialSearchEntry>) {
-  const q = query.trim().toLowerCase();
-  const digits = /^\d+$/.test(q);
+  const trimmed = query.trim();
+  const q = trimmed.toLowerCase();
+  const idQuery = trimmed.replace(/^#/, "");
+  const digits = /^\d+$/.test(idQuery);
   const socialText = (l: AdoptListing) => {
     const s = socials?.get(l.adoptId);
     return s ? `${s.ownerName} ${s.searchables.join(" ")}`.toLowerCase() : "";
+  };
+  const fidText = (l: AdoptListing) => {
+    const fid = l.fid;
+    if (typeof fid !== "string") return "";
+    const lower = fid.toLowerCase();
+    const normalized = lower.replace(/^([a-z]+)\.0*(\d+)/, "$1.$2");
+    return normalized === lower ? lower : `${lower} ${normalized}`;
   };
   const uidPrefix = (l: AdoptListing) => {
     const s = socials?.get(l.adoptId);
     return !!s && s.uidPrefixes.some((u) => u.toLowerCase().startsWith(q));
   };
+  const idPrefix = (l: AdoptListing) =>
+    listingSearchIdPrefixes(l).some((prefix) => prefix.startsWith(idQuery));
   return (l: AdoptListing) =>
     (listingName(l)?.toLowerCase().includes(q) ?? false) ||
     (listingDescription(l)?.toLowerCase().includes(q) ?? false) ||
     socialText(l).includes(q) ||
-    (digits && (String(l.adoptId).startsWith(q) || uidPrefix(l)));
+    (!digits && fidText(l).includes(q)) ||
+    (digits && (idPrefix(l) || uidPrefix(l)));
 }
 
 export function compute(o: ComputeOptions): AdoptListing[] {

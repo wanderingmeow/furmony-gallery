@@ -72,6 +72,8 @@ export const ja: Dict = {
     debutOnly: "登場写真のあるだけ",
     debutNote: (n: number) =>
       `登場写真があるのは ${n} 件だけで、手作業で追加中です…`,
+    starfireDebutNote: (n: number) =>
+      `スターファイア工房では ${n} 件に登場写真があります。`,
     debutMissing:
       "登場写真のデータを読み込めなかったため、この絞り込みは使えません。",
     socialMissing:
@@ -105,6 +107,7 @@ export const ja: Dict = {
      *  the artwork was made. */
     created: "公開日",
     updated: "更新日",
+    adoptionOpens: "受付開始",
     note: "備考",
     description: "詳しい説明",
     translate: "この紹介を機械翻訳",
@@ -191,7 +194,7 @@ export const ja: Dict = {
     locked: "確定",
     unlocked: "募集再開",
     adopted: "譲渡済み",
-    available: "募集中",
+    available: "譲渡可",
     priceUp: "↑ 値上げ",
     priceDown: "↓ 値下げ",
     dismiss: "後で",
@@ -326,5 +329,13 @@ export const ja: Dict = {
     /** The dialog a failed load opens: a title, then what to do about it. */
     loadTitle: "一覧の取得に失敗",
     loadLine: "表示内容が不完全な可能性があります。もう一度お試しください。",
+  },
+
+  commission: {
+    fullSuitOnly: "フルスーツのみ受付",
+    fullHalfHead: "フル・ハーフ・頭のみ受付",
+    halfSuitOnly: "ハーフスーツのみ受付",
+    headOnly: "頭のみ受付",
+    fullOrHead: "フルスーツまたは頭のみ受付",
   },
 };

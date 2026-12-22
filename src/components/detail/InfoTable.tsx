@@ -25,6 +25,7 @@ import {
   type InstallmentPrice,
   type OncePrice,
 } from "../../model/domain";
+import { commissionTypeLabel } from "../../model/starfireCommission";
 import { sizedUrl, stableImageUrl } from "../../data/image";
 import { hasDebutAlbum } from "../../stores/debutsStore";
 import { SkelImg } from "../ui/SkelImg";
@@ -251,6 +252,7 @@ export function InfoTable(props: { listing: AdoptListing }) {
         return { text: tr("detail.unlocked"), color: "green" as const };
     }
   });
+  const commission = createMemo(() => commissionTypeLabel(l().commissionType));
 
   return (
     <div class="rounded-xl bg-surface border border-border p-3">
@@ -324,7 +326,12 @@ export function InfoTable(props: { listing: AdoptListing }) {
         </OptRow>
 
         <Row label={tr("detail.status")}>
-          <StatusBadge text={status().text} color={status().color} />
+          <div class="flex flex-wrap items-center gap-1.5">
+            <StatusBadge text={status().text} color={status().color} />
+            <Show when={commission()}>
+              {(label) => <StatusBadge text={label()} color="blue" />}
+            </Show>
+          </div>
         </Row>
 
         {/* In installment mode the plan above already labels this money 首付, so the row
@@ -338,6 +345,9 @@ export function InfoTable(props: { listing: AdoptListing }) {
 
         <OptRow label={tr("detail.created")} when={!!l().createTime}>
           {l().createTime}
+        </OptRow>
+        <OptRow label={tr("detail.adoptionOpens")} when={!!l().openTime}>
+          {l().openTime}
         </OptRow>
         <OptRow label={tr("detail.updated")} when={!!l().updateTime}>
           {l().updateTime}

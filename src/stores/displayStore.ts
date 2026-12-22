@@ -1,7 +1,7 @@
 // Display settings: how the page draws, not what the reader is looking for - that is
 // filterStore's job, and changing one should not change the other. localStorage keeps
 // each choice across reloads.
-import { createSignal } from "solid-js";
+import { batch, createSignal, untrack } from "solid-js";
 import { PRICE_MODES, type PriceMode } from "../model/domain";
 
 const DISPLAY_KEY = "price_display";
@@ -114,6 +114,36 @@ function queryAsksForRebel(): boolean {
   return new URLSearchParams(location.search).has("rebel");
 }
 
+function rebelQueryUrl(
+  pathname: string,
+  search: string,
+  hash: string,
+  on: boolean,
+): string {
+  const params = new URLSearchParams(search);
+  if (on) params.set("rebel", "");
+  else {
+    if (!params.has("rebel")) return `${pathname}${search}${hash}`;
+    params.delete("rebel");
+  }
+  const qs = params.toString().replace(/(^|&)rebel=($|&)/, "$1rebel$2");
+  return `${pathname}${qs ? `?${qs}` : ""}${hash}`;
+}
+
+/** Put `?rebel` in the address bar while the mode is on, and take it out when it is off. Other
+ *  query parameters survive, and the router's history state is kept. */
+export function syncRebelQuery(on: boolean): void {
+  if (typeof location === "undefined" || typeof history === "undefined") return;
+  const current = `${location.pathname}${location.search}${location.hash}`;
+  const next = rebelQueryUrl(
+    location.pathname,
+    location.search,
+    location.hash,
+    on,
+  );
+  if (next !== current) history.replaceState(history.state, "", next);
+}
+
 const askedByQuery = queryAsksForRebel();
 const initialRebellion = readFlagAt(REBELLION_KEY) || askedByQuery;
 const initialUnlocked =
@@ -147,13 +177,32 @@ export { rebellionMode, rebellionUnlocked };
 
 /** Off by default: the shelf is the studio's own unless the reader turns the mode on. */
 export function setRebellionMode(on: boolean): void {
-  clampPriceMode(on, priceMode());
-  setRebellionModeSignal(on);
-  if (on) markUnlocked();
-  try {
-    if (on) localStorage.setItem(REBELLION_KEY, "1");
-    else localStorage.removeItem(REBELLION_KEY);
-  } catch {
-    /* when the write fails, the next load starts from the default */
-  }
+  // Signal writes trigger effects synchronously, so the URL has to change in the same batch:
+  // otherwise the sync hook reads the old `?rebel` and turns the mode back on.
+  batch(() => {
+    clampPriceMode(on, priceMode());
+    setRebellionModeSignal(on);
+    if (on) markUnlocked();
+    try {
+      if (on) localStorage.setItem(REBELLION_KEY, "1");
+      else localStorage.removeItem(REBELLION_KEY);
+    } catch {
+      /* when the write fails, the next load starts from the default */
+    }
+    syncRebelQuery(on);
+  });
 }
+
+/** Read the current address: if it carries `rebel`, the mode turns on; otherwise the address
+ *  reflects the mode that is already on. */
+export function applyRebelQuery(): void {
+  if (queryAsksForRebel() && !rebellionMode()) {
+    setRebellionMode(true);
+    return;
+  }
+  syncRebelQuery(rebellionMode());
+}
+
+// Keep the address bar in step with the mode from the first paint, so a shared Starfire detail
+// link opens on the Starfire shelf instead of the Furmony one.
+untrack(() => applyRebelQuery());

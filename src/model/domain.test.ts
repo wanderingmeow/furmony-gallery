@@ -10,6 +10,7 @@ import {
   isUnavailable,
   installmentTotal,
   listingIdLabel,
+  listingSearchIdPrefixes,
   monthlyPayment,
   priceParts,
   publishDay,
@@ -71,6 +72,15 @@ describe("the 状态 row's one word", () => {
     expect(shownStatus(one({}), true)).toBe("adopted");
     expect(shownStatus(one({ isLock: 1 }), true)).toBe("adopted");
     expect(shownStatus(one({ isLock: 2 }), true)).toBe("adopted");
+  });
+
+  it("does not read a Starfire factory photo as adoption", () => {
+    expect(shownStatus(one({ source: "starfire", status: 0 }), true)).toBe(
+      "open",
+    );
+    expect(shownStatus(one({ source: "starfire", status: 1 }), true)).toBe(
+      "adopted",
+    );
   });
 
   it("reads a missing flag as open", () => {
@@ -389,6 +399,22 @@ describe("listingIdLabel", () => {
 
   it("falls back to the listing id for a non-string fid", () => {
     expect(listingIdLabel(fake({ fid: 123 as unknown as string }))).toBe("#1");
+  });
+});
+
+describe("listingSearchIdPrefixes", () => {
+  it("uses adoptId for Furmony", () => {
+    expect(
+      listingSearchIdPrefixes(fake({ adoptId: 42, fid: "FID.000108" })),
+    ).toEqual(["42"]);
+  });
+
+  it("uses the FID digits, with and without leading zeros, for Starfire", () => {
+    expect(
+      listingSearchIdPrefixes(
+        fake({ adoptId: 42, fid: "FID.000108", source: "starfire" }),
+      ),
+    ).toEqual(["108", "000108"]);
   });
 });
 

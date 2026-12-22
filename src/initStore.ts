@@ -10,7 +10,7 @@ import { loadPush } from "./stores/pushStore";
 import { loadWishlist } from "./stores/wishlistStore";
 import { loadData, listings } from "./stores/listingsStore";
 import { loadSocials } from "./stores/socialsStore";
-import { loadDebuts } from "./stores/debutsStore";
+import { loadListingsAndDebuts } from "./stores/reload";
 import { probeAvif } from "./data/image";
 import { providerForMode, providerHasLanguages } from "./data/listingProviders";
 import { rememberWords } from "./model/translatedText";
@@ -30,9 +30,8 @@ export function initStore(): void {
   // top.
   const asked = sortFromQuery(new URLSearchParams(location.search).get("sort"));
   if (asked) linkSort(asked);
-  loadData();
+  loadListingsAndDebuts();
   loadSocials();
-  loadDebuts();
   // Last: it reads the language the stores above settled on, and sends nothing before then.
   loadPush();
 
@@ -59,7 +58,7 @@ export function initStore(): void {
         rebellionMode,
         () => {
           loadWishlist();
-          void loadData();
+          loadListingsAndDebuts();
         },
         { defer: true },
       ),

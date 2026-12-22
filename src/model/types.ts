@@ -45,6 +45,10 @@ export interface AdoptListing {
   createTime?: string; // "yyyy-MM-dd HH:mm:ss"
   updateBy?: string;
   updateTime?: string;
+  /** When Starfire's listing opens for adoption (not the moment it was adopted). */
+  openTime?: string;
+  /** Starfire's commission type dict value, shown as a status tag. */
+  commissionType?: string;
   remark?: string;
   harmonyAdoptDetails?: DetailVo[];
   harmonyAdoptColorVos?: ColorVo[];

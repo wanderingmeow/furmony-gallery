@@ -48,6 +48,7 @@ const keysOf = (locale: Locale): string[] =>
 const SAMPLES: Record<string, unknown[]> = {
   "sort.title": ["Newest first"],
   "filter.socialNote": [41],
+  "filter.starfireDebutNote": [7],
   "info.periods": [12],
   "info.total": ["¥1,200"],
   "info.discount": [8.5],
