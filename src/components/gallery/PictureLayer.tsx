@@ -41,6 +41,8 @@ export function PictureLayer(props: {
   label?: string;
   /** The layer has nothing for a user who cannot see it. */
   hidden?: boolean;
+  /** Extra style for the layer itself, such as a transform that follows the card. */
+  style?: JSX.CSSProperties;
   children?: JSX.Element;
 }): JSX.Element {
   const taps = (): LayerTap => props.taps ?? "through";
@@ -62,6 +64,7 @@ export function PictureLayer(props: {
         opacity: props.up ? 1 : 0,
         "transition-duration": `${props.ms ?? PICTURE_FADE_MS}ms`,
         "pointer-events": drawn() ? "auto" : "none",
+        ...props.style,
       }}
       {...(href()
         ? { href: href(), target: "_blank", rel: "noopener noreferrer" }

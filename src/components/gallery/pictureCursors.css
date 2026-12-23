@@ -112,9 +112,10 @@
 }
 
 /* A player answers touches of its own, so the card that shows one carries its own band for the
-   swipe. Only a finger needs this: under a cursor the reader keeps the player's controls and the edge
-   squares turn the page. The band stops above the bar the reader drags the progress along. */
-@media (hover: none) and (pointer: coarse) {
+   swipe. A device with a coarse pointer has a finger: under a cursor the reader keeps the player's
+   controls and the edge squares turn the page. The band stops above the bar the reader drags the
+   progress along. */
+@media (any-pointer: coarse) {
   .pic-swipe {
     position: absolute;
     inset-inline: 0;

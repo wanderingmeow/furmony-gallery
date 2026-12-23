@@ -60,28 +60,52 @@ const BLOCK_TAGS = new Set([
   "TH",
 ]);
 
-const SKIPPED_TAGS = "script,style,noscript,iframe,object,embed,template";
+const SKIPPED_TAGS = new Set([
+  "SCRIPT",
+  "STYLE",
+  "NOSCRIPT",
+  "IFRAME",
+  "OBJECT",
+  "EMBED",
+  "TEMPLATE",
+]);
 
 function parseFragment(html: string): Document {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll(SKIPPED_TAGS).forEach((el) => el.remove());
-  return doc;
+  return new DOMParser().parseFromString(html, "text/html");
 }
 
-function collectText(node: Node, out: string[]): void {
-  if (node.nodeType === Node.TEXT_NODE) {
-    out.push(node.textContent ?? "");
-    return;
+function collectText(root: Node, out: string[]): void {
+  // Iterative traversal: a deeply nested description would overflow the call stack.
+  const NEWLINE = null;
+  const stack: Array<Node | null> = [];
+  const pushChildren = (node: Node, trailingNewline: boolean): void => {
+    const children = node.childNodes;
+    if (trailingNewline) stack.push(NEWLINE);
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  };
+
+  pushChildren(root, false);
+  while (stack.length > 0) {
+    const item = stack.pop();
+    if (item === null) {
+      out.push("\n");
+      continue;
+    }
+    if (item === undefined) continue;
+    if (item.nodeType === Node.TEXT_NODE) {
+      out.push(item.textContent ?? "");
+      continue;
+    }
+    if (item.nodeType !== Node.ELEMENT_NODE) continue;
+    const el = item as Element;
+    const tag = el.tagName.toUpperCase();
+    if (SKIPPED_TAGS.has(tag)) continue;
+    if (tag === "BR") {
+      out.push("\n");
+      continue;
+    }
+    pushChildren(el, BLOCK_TAGS.has(tag));
   }
-  if (node.nodeType !== Node.ELEMENT_NODE) return;
-  const el = node as Element;
-  const tag = el.tagName.toUpperCase();
-  if (tag === "BR") {
-    out.push("\n");
-    return;
-  }
-  for (const child of el.childNodes) collectText(child, out);
-  if (BLOCK_TAGS.has(tag)) out.push("\n");
 }
 
 function normalizeText(out: string[]): string | undefined {
@@ -95,12 +119,12 @@ function normalizeText(out: string[]): string | undefined {
 
 /** Descriptions arrive as arbitrary HTML. Only the text is wanted here, and it must not reach the
  *  page as markup; DOMParser parses the fragment in an inert document and collectText reads text
- *  nodes only, so scripts and event attributes cannot survive. */
+ *  nodes only, skipping script/style-like elements, so scripts and event attributes cannot survive. */
 export function htmlToPlainText(html: string | undefined): string | undefined {
   if (!html) return undefined;
   const doc = parseFragment(html);
   const out: string[] = [];
-  for (const child of doc.body.childNodes) collectText(child, out);
+  collectText(doc.body, out);
   return normalizeText(out);
 }
 

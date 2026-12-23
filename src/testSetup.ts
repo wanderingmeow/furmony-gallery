@@ -2,6 +2,41 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, vi } from "vitest";
 
+// happy-dom reports a refused iframe navigation itself, and it does so through the console the
+// Window was handed when it was built — an object of its own, not the one Vitest hands to test
+// code, so wrapping `console.error` here never sees the line. The stream is the only handle left.
+// Tests assert iframe attributes and fire `load` themselves, so the notice is expected noise:
+// drop that one write and let every other byte through untouched.
+const IFRAME_REFUSED =
+  'DOMException [NotSupportedError]: Failed to load iframe page "';
+const IFRAME_REFUSED_TAIL = '". Iframe page loading is disabled.';
+
+function isRefusedIframeNotice(chunk: unknown): boolean {
+  return (
+    typeof chunk === "string" &&
+    chunk.startsWith(IFRAME_REFUSED) &&
+    chunk.includes(IFRAME_REFUSED_TAIL)
+  );
+}
+
+// This file is typed without Node's ambient globals, so the stream is described here.
+type Out = {
+  write(chunk: unknown, ...rest: unknown[]): boolean;
+};
+
+const nodeProcess = (globalThis as { process?: { stderr: Out } }).process;
+
+if (nodeProcess) {
+  const stream = nodeProcess.stderr;
+  const write: Out["write"] = stream.write.bind(stream);
+  stream.write = (chunk: unknown, ...rest: unknown[]): boolean => {
+    if (!isRefusedIframeNotice(chunk)) return write(chunk, ...rest);
+    const callback = rest.find((one) => typeof one === "function");
+    if (callback) queueMicrotask(() => (callback as () => void)());
+    return true;
+  };
+}
+
 // The suite quotes the app in 简体中文, the language the dictionaries are written in. 重置 hands the
 // language back to whatever the browser asked for, so this file has to give the browser one, and
 // it has to do that before the app's modules are read: the language of a visit is settled as they

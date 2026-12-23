@@ -381,6 +381,25 @@ describe("the clip of a debut", () => {
     // The frame has to keep the referrer: Bilibili's CDN answers 403 to a video request that
     // arrives without one, which is the clip failing after the player itself opened.
     expect(frame.getAttribute("referrerpolicy")).toBeNull();
+    // Safari keeps a cross-origin frame from starting its own muted video unless the frame is
+    // allowed to autoplay.
+    expect(
+      frame.getAttribute("allow"),
+      "the frame is allowed to autoplay",
+    ).toBe("autoplay");
+    done();
+  });
+
+  // A tap on the band over the player does not take the player away. The strip's square is the
+  // way out; the player's own controls answer play and pause.
+  it("keeps the player when the band over it is tapped", () => {
+    imageReady.mockReturnValue(true);
+    const { host, done } = open(CLIP);
+    cover(host)!.click();
+    const frame = player(host)!;
+    frame.dispatchEvent(new Event("load"));
+    host.querySelector<HTMLElement>(".pic-swipe")!.click();
+    expect(player(host), "the player stays").toBe(frame);
     done();
   });
 

@@ -3,11 +3,12 @@ import { tr } from "../../i18n";
 import { RemoteImg } from "../ui/RemoteImg";
 import { onImageError } from "../../data/image";
 import { isClip } from "./slots";
+import { sideOf } from "./swipeMath";
 import { BrokenMark } from "../ui/BrokenMark";
 import { PictureLayer, WaitingLayer } from "./PictureLayer";
 import { PICTURE_FADE_MS } from "./galleryTiming";
 import { ART_PLACEHOLDER } from "../ui/boxes";
-import { ClipFace, ClipLayer, frameDrawn } from "./GalleryClip";
+import { ClipLayer, frameDrawn } from "./GalleryClip";
 import { GallerySkeleton } from "./GallerySkeleton";
 import { GalleryStrip } from "./GalleryStrip";
 import { EdgeBands } from "./EdgeBands";
@@ -42,6 +43,18 @@ function PositionEcho(props: { at: number; total: number }) {
 
 export function GalleryCard(props: { session: GallerySession }) {
   const s = untrack(() => props.session);
+  // The clip layer stays mounted in the picture box and is translated over the card that holds the
+  // clip, so the player's frame is not rebuilt when the finger carries the clip away.
+  const originIsClip = () => isClip(s.props.slots[s.swipe.origin()]);
+  const besideClip = () => s.swipe.aside() !== null && originIsClip();
+  const clipOnCard = () => s.atClip() || besideClip();
+  const counter = () => {
+    if (!besideClip()) return undefined;
+    const at = s.swipe.aside()!;
+    const sign = at > s.swipe.origin() ? 1 : -1;
+    const gap = s.swipe.gap();
+    return `translateX(${sideOf(-sign as 1 | -1, gap)})`;
+  };
   return (
     <>
       <Switch fallback={<div class={`bg-surface-2 ${ART_PLACEHOLDER}`} />}>
@@ -66,7 +79,11 @@ export function GalleryCard(props: { session: GallerySession }) {
             >
               <div
                 class="pic-live"
-                style={{ transform: `translateX(${s.swipe.live()})` }}
+                style={{
+                  transform: `translateX(${s.swipe.live()})`,
+                  position: "relative",
+                  "z-index": 1,
+                }}
               >
                 <div
                   class={`pic-box relative ${frameDrawn(s.clip.frame()) ? "clip-up" : ""}`}
@@ -93,6 +110,18 @@ export function GalleryCard(props: { session: GallerySession }) {
                       onClick={() => s.tapped()}
                       onLoad={s.arrival.onLoad}
                       onError={s.arrival.onError}
+                    />
+                  </Show>
+                  {/* The incoming square keeps its own picture while the card returns. The main
+                      picture has already switched to the square the card is going back to, so the
+                      incoming one rides over it until the bounce ends. */}
+                  <Show when={s.swipe.returning() && s.swipe.aside() !== null}>
+                    <RemoteImg
+                      src={s.props.slots[s.swipe.aside()!]?.url ?? ""}
+                      class="absolute inset-0 w-full h-full object-contain rounded-xl bg-surface pointer-events-none"
+                      style={{ "z-index": 1 }}
+                      aria-hidden="true"
+                      onError={onImageError}
                     />
                   </Show>
                   <PictureLayer
@@ -141,10 +170,9 @@ export function GalleryCard(props: { session: GallerySession }) {
                         plays={s.clip.plays()}
                         arrive={s.clip.arrive}
                         onPlay={s.clip.play}
-                        onToggle={s.clip.toggle}
-                        face={s.atClip()}
+                        face={clipOnCard()}
                         swipe
-                        held={s.carry.carried()}
+                        style={{ transform: counter() }}
                       />
                     )}
                   </Show>
@@ -185,9 +213,6 @@ export function GalleryCard(props: { session: GallerySession }) {
                           <BrokenMark size="2rem" withReason why={why()} />
                         </PictureLayer>
                       )}
-                    </Show>
-                    <Show when={isClip(s.props.slots[one().at])}>
-                      <ClipFace onPlay={() => s.ask(one().at)} />
                     </Show>
                     <div class="absolute inset-x-0 bottom-0 h-0">
                       <PositionEcho at={one().at} total={s.count()} />

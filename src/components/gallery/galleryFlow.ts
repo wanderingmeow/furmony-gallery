@@ -1,10 +1,10 @@
 // src/components/gallery/galleryFlow.ts - the states one picture box moves through as the user
 // asks for squares. The host sends events. Downloads live beside the machine. A reader who turns
 // back keeps a fetch. The machine hides pictures from squares the reader left.
-import { createMachine } from "@solid-primitives/state-machine";
 import { onCleanup, untrack, type Accessor } from "solid-js";
 import { preloadImage } from "../../data/image";
 import { FADE_SETTLE_MS } from "./galleryTiming";
+import { createSimpleMachine } from "./simpleMachine";
 
 /** A picture and the height it stands at. A height of 0 leaves it to the layout. */
 export type Pic = { src: string; h: number };
@@ -157,15 +157,25 @@ export function createGalleryFlow(
       goStill({ src, h: box.height() });
       return;
     }
-    if (slid) box.show(src);
-    // A picture already in memory belongs on the moving card now. A fade would draw the same square
-    // twice, once through the slide and once through opacity.
-    if ((slid && box.ready(src)) || job.pic) {
-      if (job.pic) applyPic(src, job.pic);
-      else goStill({ src, h: box.heightOf(src) ?? box.height() });
+    if (slid) {
+      box.show(src);
+      // A picture already in memory belongs on the moving card now. A fade would draw the same
+      // square twice, once through the slide and once through opacity.
+      if (job.pic) {
+        applyPic(src, job.pic);
+        return;
+      }
+      if (box.ready(src)) {
+        goStill({ src, h: box.heightOf(src) ?? box.height() });
+        return;
+      }
+      toAll().loading({ src, slid });
       return;
     }
+    // A strip pick always crossfades, including a picture already in memory: the overlay has to
+    // mount clear before it can fade in.
     toAll().loading({ src, slid });
+    if (job.pic) applyPic(src, job.pic);
   };
 
   const hold = (): void => {
@@ -207,7 +217,7 @@ export function createGalleryFlow(
     }
   };
 
-  const flow = createMachine<GalleryFlow>({
+  const flow = createSimpleMachine<GalleryFlow>({
     initial:
       box.readyNow || box.count === 0
         ? { type: "still", input: { src: untrack(box.current), h: 0 } }

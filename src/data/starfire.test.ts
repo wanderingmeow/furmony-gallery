@@ -199,4 +199,10 @@ describe("htmlToPlainText", () => {
     expect(htmlToPlainText("")).toBeUndefined();
     expect(htmlToPlainText("<p><br></p>")).toBeUndefined();
   });
+
+  it("does not overflow on deeply nested markup", () => {
+    const depth = 5000;
+    const html = "<div>".repeat(depth) + "text" + "</div>".repeat(depth);
+    expect(htmlToPlainText(html)).toBe("text");
+  });
 });

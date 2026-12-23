@@ -80,6 +80,15 @@ export function GalleryStrip(props: {
     });
   };
   createEffect(on([() => props.index(), () => props.slots.length], keepInView));
+  // How much of the row is scrollable changes when the squares do, so the mask follows the slots
+  // even when no scroll or resize follows the change.
+  createEffect(
+    on(
+      () => props.slots,
+      () => fade(),
+      { defer: true },
+    ),
+  );
 
   let stopFade: (() => void) | undefined;
   const watchStrip = (el: HTMLDivElement) => {

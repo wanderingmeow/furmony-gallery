@@ -72,7 +72,8 @@ export function useGallerySession(props: {
       measure.grip();
     },
     destination,
-    onSettle: (h) => pic.stand(h),
+    // The box rides the slide through WAAPI; writing its height at the start would let the sheet
+    // measure a half-slid box and resize against the wrong end.
     onLand: (h) => {
       if (h > 0) pic.stand(h);
       carry.land();
@@ -217,7 +218,9 @@ export function useGallerySession(props: {
   const dimmed = () => flow.state().type === "loading" && !mark.marked();
   const emptyIncoming = (): boolean => {
     const at = swipe.aside();
-    return at !== null && carry.incomingEmpty(props.slots[at]?.url);
+    return (
+      at !== null && !mark.marked() && carry.incomingEmpty(props.slots[at]?.url)
+    );
   };
   const waiting = () =>
     !mark.marked() && (emptyIncoming() || blankOld() || dimmed());

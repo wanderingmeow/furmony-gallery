@@ -7,6 +7,7 @@ import {
   onCleanup,
   Show,
   type Accessor,
+  type JSX,
 } from "solid-js";
 import { tr } from "../../i18n";
 import { preloadImage } from "../../data/image";
@@ -42,6 +43,7 @@ export function createFrameClock() {
   const stop = (): void => {
     clearTimeout(timer);
     setFrame("off");
+    setPlays(0);
   };
   const arrive = (): void => {
     clearTimeout(timer);
@@ -58,6 +60,8 @@ export function createFrameClock() {
   };
 }
 
+/** The player's frame is cross-origin and reports only its load event, so `playing` means the frame
+ *  is mounted, not that the video inside it runs. */
 export function createClipPlayer(clip: {
   /** The square the user is on is the clip's own. */
   atClip: Accessor<boolean>;
@@ -110,19 +114,27 @@ export function createClipPlayer(clip: {
     play,
     stop,
     arrive,
-    toggle: () => (playing() ? stop() : play()),
   };
 }
 
 /** Removing the button during a drag cancels touches in some browsers, so it stays mounted. */
-export function ClipFace(props: { onPlay: () => void; up?: boolean }) {
+export function ClipFace(props: {
+  onPlay: () => void;
+  up?: boolean;
+  /** How long the button takes to come in or leave. */
+  ms?: number;
+  /** Extra style for the layer, such as a transform that follows the card. */
+  style?: JSX.CSSProperties;
+}) {
   const up = () => props.up ?? true;
   return (
     <PictureLayer
       up={up()}
+      ms={props.ms}
       taps={{ pick: props.onPlay }}
       label={tr("detail.playDebut")}
       class="no-pick grid place-items-center"
+      style={props.style}
     >
       <span class="grid h-14 w-14 place-items-center rounded-full bg-black/45 text-white">
         <svg viewBox="0 0 24 24" class="h-8 w-8" aria-hidden="true">
@@ -152,13 +164,13 @@ export function ClipLayer(props: {
   onToggle?: () => void;
   /** The card carries the swipe over the player, so the band that takes it stands. */
   swipe?: boolean;
-  /** The frame stays mounted while a finger holds the card. */
-  held?: boolean;
   /** The cover is this card's square. While it is not, the button stays in place and takes no tap. */
   face?: boolean;
+  /** Extra style for the layer and its late bar, such as a transform that follows the card. */
+  style?: JSX.CSSProperties;
 }) {
   const keepFrame = () =>
-    props.plays > 0 && (props.playing || props.held === true);
+    (props.face ?? true) && props.plays > 0 && props.playing;
   return (
     <>
       <Show when={keepFrame()}>
@@ -166,12 +178,17 @@ export function ClipLayer(props: {
             that is already in the document for its video again. */}
         <Show when={props.plays} keyed>
           {/* The layer carries the black the bars sit on, so it arrives with the frame. */}
-          <PictureLayer up={frameDrawn(props.frame)} taps="itself">
+          <PictureLayer
+            up={frameDrawn(props.frame)}
+            taps="itself"
+            style={props.style}
+          >
             <iframe
               class="relative block h-full w-full rounded-xl bg-black"
               src={playerUrl(props.bv)}
               title={tr("detail.playDebut")}
               sandbox="allow-scripts allow-same-origin allow-popups"
+              allow="autoplay"
               allowfullscreen
               on:load={() => props.arrive()}
             />
@@ -195,7 +212,7 @@ export function ClipLayer(props: {
             role="status"
             class="no-pick absolute inset-x-0 bottom-0 flex items-center justify-center gap-3
             bg-black/45 px-3 py-2 text-[12px] text-white"
-            style={{ "pointer-events": "none" }}
+            style={{ "pointer-events": "none", ...props.style }}
           >
             <span>{tr("common.loading")}</span>
             <button
@@ -210,7 +227,12 @@ export function ClipLayer(props: {
         </Show>
       </Show>
       <Show when={!keepFrame()}>
-        <ClipFace onPlay={props.onPlay} up={props.face ?? true} />
+        <ClipFace
+          onPlay={props.onPlay}
+          up={props.face ?? true}
+          ms={props.face ? undefined : 0}
+          style={props.style}
+        />
       </Show>
     </>
   );

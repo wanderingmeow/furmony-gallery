@@ -37,6 +37,7 @@ export function createSwipePaging(box: SwipeBox) {
   return {
     beside: state.beside,
     live: state.live,
+    gap: box.gap,
     holding: input.holding,
     cancel: input.cancel,
     watch: state.watch,

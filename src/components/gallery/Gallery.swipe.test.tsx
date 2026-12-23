@@ -153,6 +153,38 @@ describe("the card a finger carries", () => {
     done();
   });
 
+  // An X square that is marked keeps the mark while the finger carries it in, instead of
+  // showing an empty surface and letting the mark appear after the drag lands.
+  it("keeps the mark on an incoming X square while the finger carries it in", async () => {
+    const X2 = "https://pbs.twimg.com/media/Xyz123.jpg?format=jpg&name=medium";
+    createXGallery().arrived(X);
+    imageReady.mockImplementation((src: string) => src !== X && src !== X2);
+    createXGallery().refused(X);
+    const [index, setIndex] = createSignal(0);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      images: [X, X2],
+      gap: () => 16,
+    });
+    carry(host, -20);
+    await Promise.resolve();
+    const main = host.querySelector<HTMLElement>(".pic-box")!;
+    const empty = [...main.children].find(
+      (el) =>
+        el.tagName === "DIV" &&
+        el.classList.contains("bg-surface") &&
+        !el.classList.contains("transition-opacity"),
+    );
+    expect(empty, "no empty square covers the mark").toBeUndefined();
+    const mark = [
+      ...main.querySelectorAll<HTMLElement>("[class*='transition-opacity']"),
+    ].find((el) => el.textContent?.includes(tr("picture.xRefused")));
+    expect(mark, "the incoming X square shows the mark").not.toBeNull();
+    expect(mark!.style.opacity, "the mark is up").toBe("1");
+    done();
+  });
+
   it("shows no picture while the incoming square has none", () => {
     createXGallery().arrived(X);
     imageReady.mockImplementation((src: string) => src === URLS[0]);
@@ -269,24 +301,34 @@ describe("the card a finger carries", () => {
     finger(card(host), "pointerup", 200);
   };
 
-  it("keeps the frame through a drag away from the clip", () => {
+  it("keeps the video frame on the card that was playing", async () => {
     imageReady.mockReturnValue(true);
     const [index, setIndex] = createSignal(0);
-    const { host, done } = mount({ index, setIndex, video: () => CLIP });
+    const { host, done } = mount({
+      index,
+      setIndex,
+      video: () => CLIP,
+      gap: () => 16,
+    });
     host.querySelector<HTMLButtonElement>(".pic-box button")!.click();
     const frame = host.querySelector("iframe")!;
     frame.dispatchEvent(new Event("load"));
-    carry(host, -60);
+    carry(host, -20);
+    await Promise.resolve();
+    expect(host.querySelector("iframe"), "the frame is not rebuilt").toBe(
+      frame,
+    );
     expect(
-      host.querySelector("iframe"),
-      "the frame stays under the finger",
-    ).toBe(frame);
+      onLayer(frame).style.transform,
+      "the frame rides on the card that was playing",
+    ).toBe(`translateX(${sideOf(-1, 32)})`);
     expect(onLayer(frame).style.opacity, "the frame stays drawn").toBe("1");
     expect(
       host.querySelector(".pic-box")!.classList.contains("clip-up"),
       "the player keeps its own gesture area",
     ).toBe(true);
     release(host);
+    await Promise.resolve();
     expect(
       host.querySelector("iframe"),
       "the frame stays through the slide",
@@ -294,9 +336,214 @@ describe("the card a finger carries", () => {
     done();
   });
 
-  // The cover is drawn at the frame's height from the first pixel of the turn. Reading the cover's
-  // own wide shape would open the card short and stretch it when the player's frame arrives.
-  it("holds the frame's height while a swipe brings the cover in", async () => {
+  // A card that comes back rides the height from the finger's position to the origin square.
+  it("rides the height back to the origin with the finger", async () => {
+    stubObserver();
+    imageReady.mockReturnValue(false);
+    const jobs = queue();
+    const [index, setIndex] = createSignal(1);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      images: [URLS[0], URLS[1], URLS[2]],
+      gap: () => 16,
+      maxH: 900,
+    });
+    jobs.get(URLS[1])?.settle();
+    await vi.waitFor(() => expect(mainPic(host)).not.toBeNull());
+    const pic = mainPic(host)!;
+    widen(pic.parentElement!, 300);
+    withSource(pic, 1000, 500);
+    widenWatcher(pic)();
+    await vi.waitFor(() => expect(pic.style.height).toBe("150px"));
+    // Drag right from B to reveal A, whose shape is 1000x1500 -> 450.
+    carry(host, 20);
+    await Promise.resolve();
+    jobs
+      .get(URLS[0])!
+      .settle({ naturalWidth: 1000, naturalHeight: 1500 } as HTMLImageElement);
+    await vi.waitFor(() => expect(pic.src).toBe(URLS[0]));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    finger(card(host), "pointermove", 230);
+    release(host);
+    await Promise.resolve();
+    expect(sizes).toHaveLength(1);
+    expect(sizes[0].to).toBe("150px");
+    expect(Number.parseFloat(sizes[0].from)).toBeCloseTo(177.108, 2);
+    done();
+  });
+
+  // The incoming square keeps its own picture while the card returns. The main picture has
+  // already switched to the square the card is going back to, so the incoming one rides over it.
+  it("keeps the incoming picture over the card while it returns", async () => {
+    stubObserver();
+    imageReady.mockReturnValue(false);
+    const jobs = queue();
+    const [index, setIndex] = createSignal(1);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      images: [URLS[0], URLS[1], URLS[2]],
+      gap: () => 16,
+    });
+    jobs.get(URLS[1])?.settle();
+    await vi.waitFor(() => expect(mainPic(host)).not.toBeNull());
+    const pic = mainPic(host)!;
+    pic.dispatchEvent(new Event("load"));
+    widen(pic.parentElement!, 300);
+    widenWatcher(pic)();
+    // Drag right from B to reveal A. The last sample pair is slow, so the card comes back.
+    carry(host, 20);
+    await Promise.resolve();
+    jobs
+      .get(URLS[0])!
+      .settle({ naturalWidth: 1000, naturalHeight: 1500 } as HTMLImageElement);
+    await vi.waitFor(() => expect(pic.src).toBe(URLS[0]));
+    pic.dispatchEvent(new Event("load"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    finger(card(host), "pointermove", 230);
+    release(host);
+    await Promise.resolve();
+    const box = host.querySelector(".pic-box")!;
+    const imgs = [...box.querySelectorAll("img")];
+    expect(imgs[0].getAttribute("src"), "the main picture is the origin").toBe(
+      URLS[1],
+    );
+    expect(
+      imgs[1].getAttribute("src"),
+      "the overlay is the incoming picture",
+    ).toBe(URLS[0]);
+    const incoming = host.querySelector<HTMLImageElement>(
+      ".pic-box img[aria-hidden='true']",
+    );
+    expect(
+      incoming,
+      "the incoming picture rides over the origin",
+    ).not.toBeNull();
+    expect(
+      incoming!.getAttribute("src"),
+      "the overlay keeps the incoming picture",
+    ).toBe(URLS[0]);
+    expect(
+      beside(host)!.querySelector("img")!.getAttribute("src"),
+      "the origin square keeps its own picture",
+    ).toBe(URLS[1]);
+    end();
+    await Promise.resolve();
+    expect(
+      host.querySelector(".pic-box img[aria-hidden='true']"),
+      "the overlay leaves once the card lands",
+    ).toBeNull();
+    done();
+  });
+
+  // A clip that has left its square stops, and the next visit starts on its cover again.
+  it("stops a playing clip once the drag lands on the next square and forgets the frame", async () => {
+    imageReady.mockReturnValue(true);
+    const [index, setIndex] = createSignal(0);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      video: () => CLIP,
+      gap: () => 16,
+    });
+    host.querySelector<HTMLButtonElement>(".pic-box button")!.click();
+    const frame = host.querySelector("iframe")!;
+    frame.dispatchEvent(new Event("load"));
+    carry(host, -20);
+    await Promise.resolve();
+    release(host);
+    end();
+    await Promise.resolve();
+    expect(host.querySelector("iframe"), "the clip stopped").toBeNull();
+    // Drag back to the clip: the old frame is forgotten, so the cover waits for a tap.
+    carry(host, 20);
+    await Promise.resolve();
+    expect(
+      host.querySelector("iframe"),
+      "no frame while the clip comes in",
+    ).toBeNull();
+    expect(
+      host.querySelector(".pic-box button"),
+      "the cover waits for a tap",
+    ).not.toBeNull();
+    release(host);
+    end();
+    await Promise.resolve();
+    expect(
+      host.querySelector("iframe"),
+      "the clip waits for its own tap",
+    ).toBeNull();
+    done();
+  });
+
+  // The cover's play button belongs to the clip's square, so it rides with the clip layer over the
+  // card that holds the clip instead of staying on the incoming picture.
+  it("keeps the cover's play button on the clip's square through a drag away", async () => {
+    imageReady.mockReturnValue(true);
+    const [index, setIndex] = createSignal(0);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      video: () => CLIP,
+      gap: () => 16,
+    });
+    const face = host.querySelector<HTMLButtonElement>(".pic-box button")!;
+    carry(host, -20);
+    await Promise.resolve();
+    expect(face.style.transform).toBe(`translateX(${sideOf(-1, 32)})`);
+    done();
+  });
+
+  // The clip layer is inside the card that carries the incoming square, so that card has to stand
+  // above the square left behind. Otherwise the beside card paints over the translated player.
+  it("stands the card carrying the clip above the square left behind", async () => {
+    imageReady.mockReturnValue(true);
+    const [index, setIndex] = createSignal(0);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      video: () => CLIP,
+      gap: () => 16,
+    });
+    host.querySelector<HTMLButtonElement>(".pic-box button")!.click();
+    const frame = host.querySelector("iframe")!;
+    frame.dispatchEvent(new Event("load"));
+    carry(host, -20);
+    await Promise.resolve();
+    expect(live(host).style.position).toBe("relative");
+    expect(live(host).style.zIndex).toBe("1");
+    done();
+  });
+
+  // The play button belongs to the clip's square. Once the clip is no longer the card's square, the
+  // button leaves at once instead of fading out over the picture the card has become.
+  it("hides the cover's play button without a fade when the clip leaves the card", async () => {
+    imageReady.mockReturnValue(true);
+    const [index, setIndex] = createSignal(0);
+    const { host, done } = mount({
+      index,
+      setIndex,
+      video: () => CLIP,
+      gap: () => 16,
+    });
+    const face = host.querySelector<HTMLElement>(".pic-box button")!;
+    expect(face.style.opacity).toBe("1");
+    expect(durationMs(face)).toBe(PICTURE_FADE_MS);
+    carry(host, -20);
+    await Promise.resolve();
+    release(host);
+    end();
+    await Promise.resolve();
+    expect(face.style.opacity).toBe("0");
+    expect(durationMs(face)).toBe(0);
+    done();
+  });
+
+  // A turn toward the cover opens the box from the picture's height toward the frame's height with
+  // the finger. Reading the cover's own wide shape would open the card short and stretch it when
+  // the player's frame arrives.
+  it("opens toward the frame's height while a swipe brings the cover in", async () => {
     stubObserver();
     imageReady.mockReturnValue(true);
     const width = vi
@@ -318,9 +565,9 @@ describe("the card a finger carries", () => {
     carry(host, -100);
     await Promise.resolve();
     expect(
-      pic.style.height,
-      "the cover stands at the frame's height during the move",
-    ).toBe("583px");
+      Number.parseFloat(pic.style.height),
+      "the cover opens toward the frame's height with the finger",
+    ).toBeCloseTo(164 + (583 - 164) * (100 / TALL_ART));
     width.mockRestore();
     done();
   });
@@ -403,8 +650,8 @@ describe("the card a finger carries", () => {
     done();
   });
 
-  // A turn away from the clip keeps the frame while the finger holds the card, then lands on the
-  // picture's own height. The slide's destination is separate from the height the drag holds.
+  // A turn away from the clip opens the box toward the picture's own height with the finger, then
+  // lands on that height. The slide's destination is separate from the height the drag holds.
   it("lands on the picture's height after a swipe leaves the clip", async () => {
     stubObserver();
     imageReady.mockReturnValue(true);
@@ -426,7 +673,10 @@ describe("the card a finger carries", () => {
     await vi.waitFor(() => expect(pic.style.height).toBe("583px"));
     carry(host, -120);
     await Promise.resolve();
-    expect(pic.style.height, "the frame holds during the drag").toBe("583px");
+    expect(
+      Number.parseFloat(pic.style.height),
+      "the frame opens toward the picture's height during the drag",
+    ).toBeCloseTo(583 - (583 - 164) * (120 / TALL_ART));
     release(host);
     end();
     await Promise.resolve();

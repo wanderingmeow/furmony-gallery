@@ -1,7 +1,7 @@
 // src/components/gallery/useGalleryHeights.ts - the two heights a card answers while a finger
 // carries it: the held height and the landing height.
 import type { Accessor } from "solid-js";
-import { isClip, slotHeight, type GallerySlot } from "./slots";
+import { slotHeight, type GallerySlot } from "./slots";
 
 export function useGalleryHeights(box: {
   /** The square riding into the card, or nothing while no move is in hand. */
@@ -38,10 +38,10 @@ export function useGalleryHeights(box: {
     });
   };
 
-  // The height that the card holds through the move. A move that touches the clip holds the player's
-  // frame height on both ends. The card is the clip's card from the first pixel, and a move that
-  // comes back has no shorter height to fall into. The cover's shape only draws the picture inside
-  // the frame.
+  // The height the card holds through the move: the height the finger took hold of at the origin,
+  // opening toward the height the incoming square stands at. A clip's square takes the player's
+  // frame height; a picture takes its own shape. A destination whose shape is not known yet leaves
+  // the box where it is.
   const heights = (): { from: number; to: number } | null => {
     const at = box.aside();
     if (at === null) return null;
@@ -51,12 +51,10 @@ export function useGalleryHeights(box: {
       freshGrab = false;
     }
     const one = box.slots()[at];
-    const origin = box.slots()[Math.min(box.origin(), box.finish())];
-    if (isClip(one) || isClip(origin)) {
-      const frame = box.picture.videoHeight();
-      return frame ? { from: frame, to: frame } : null;
-    }
-    const to = box.picture.heightOf(one?.url ?? "");
+    const to = slotHeight(one, {
+      picture: box.picture.heightOf,
+      video: box.picture.videoHeight,
+    });
     return stoodFrom && to ? { from: stoodFrom, to } : null;
   };
 

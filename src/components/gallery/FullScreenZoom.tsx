@@ -411,7 +411,6 @@ export function FullScreenZoom(props: {
               arrive={clock.arrive}
               onPlay={clock.play}
               onToggle={() => (clock.playing() ? clock.stop() : clock.play())}
-              held={swipe.held()}
               swipe
             />
           )}

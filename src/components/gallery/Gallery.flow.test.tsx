@@ -99,6 +99,37 @@ describe("The flow between pictures", () => {
     done();
   });
 
+  // A picture loaded before is already in the job cache. A strip pick still has to mount the
+  // overlay clear and then fade it in, not jump straight to the new picture.
+  it("fades a picture that was loaded before", async () => {
+    imageReady.mockReturnValue(false);
+    const jobs = queue();
+    const { host, done, turn } = open();
+    jobs.get(URLS[0])!.settle();
+    await vi.waitFor(() => expect(mainPic(host)).not.toBeNull());
+    turn(1);
+    jobs.get(URLS[1])!.settle();
+    await vi.waitFor(() => expect(mainPic(host)!.src).toBe(URLS[1]));
+    await vi.waitFor(() => expect(layers(host).length).toBe(1));
+    turn(0);
+    await vi.waitFor(() => expect(mainPic(host)!.src).toBe(URLS[0]));
+    await vi.waitFor(() => expect(layers(host).length).toBe(1));
+    turn(1);
+    await Promise.resolve();
+    expect(top(host).src, "the incoming picture is the top layer").toBe(
+      URLS[1],
+    );
+    expect(onLayer(top(host)).style.opacity, "the overlay starts clear").toBe(
+      "0",
+    );
+    await vi.waitFor(() => expect(onLayer(top(host)).style.opacity).toBe("1"));
+    await vi.waitFor(() => expect(layers(host).length).toBe(1));
+    expect(mainPic(host)!.src, "the picture is on screen after the fade").toBe(
+      URLS[1],
+    );
+    done();
+  });
+
   it("crossfades after a tap on the card", async () => {
     imageReady.mockReturnValue(true);
     const jobs = queue();
