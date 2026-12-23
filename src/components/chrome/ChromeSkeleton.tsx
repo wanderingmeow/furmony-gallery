@@ -14,9 +14,14 @@ export function ChromeSkeleton() {
       <div class={CHROME_BAND}>
         <div class={CHROME_BAR_BOX}>
           <div class={CHROME_LINE}>
-            <div
-              class={`${SK_FILL} w-[var(--fab-size)] h-[var(--fab-size)] rounded-full`}
-            />
+            <div class="flex items-center gap-2">
+              <div
+                class={`${SK_FILL} w-[var(--fab-size)] h-[var(--fab-size)] rounded-full`}
+              />
+              <div
+                class={`${SK_FILL} w-[var(--fab-size)] h-[var(--fab-size)] rounded-full`}
+              />
+            </div>
             <div class={CHROME_CORNER}>
               <div
                 class={`${SK_FILL} w-[var(--fab-size)] h-[var(--fab-size)] rounded-full`}
