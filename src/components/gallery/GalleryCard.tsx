@@ -41,10 +41,61 @@ function PositionEcho(props: { at: number; total: number }) {
   );
 }
 
-export function GalleryCard(props: { session: GallerySession }) {
+function ReturnOverlay(props: { session: GallerySession }) {
   const s = untrack(() => props.session);
-  // The clip layer stays mounted in the picture box and is translated over the card that holds the
-  // clip, so the player's frame is not rebuilt when the finger carries the clip away.
+  return (
+    <Show when={s.swipe.returning() && s.swipe.aside() !== null}>
+      <RemoteImg
+        src={s.props.slots[s.swipe.aside()!]?.url ?? ""}
+        class="absolute inset-0 w-full h-full object-contain rounded-xl bg-surface pointer-events-none"
+        style={{ "z-index": 1 }}
+        aria-hidden="true"
+        onError={onImageError}
+      />
+    </Show>
+  );
+}
+
+function MarkLayer(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
+  return (
+    <PictureLayer
+      up={s.content() === "mark"}
+      taps={s.mark.said() === "refused" ? { href: s.current() } : "nowhere"}
+      label={s.mark.said() === "refused" ? tr("detail.openPicture") : undefined}
+      class="bg-surface"
+      ms={s.swipe.held() ? 0 : undefined}
+      hidden={s.content() !== "mark"}
+    >
+      <BrokenMark size="2.5rem" withReason why={s.mark.said()} />
+    </PictureLayer>
+  );
+}
+
+function LoadingOverlay(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
+  return (
+    <Show when={s.overlay()}>
+      {(next) => (
+        <PictureLayer
+          up={next().ready}
+          taps={{ pick: () => s.tapped() }}
+          class="bg-surface"
+          hidden
+        >
+          <RemoteImg
+            src={next().src}
+            class="w-full h-full object-contain"
+            onError={onImageError}
+          />
+        </PictureLayer>
+      )}
+    </Show>
+  );
+}
+
+function ClipSlot(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
   const originIsClip = () => isClip(s.props.slots[s.swipe.origin()]);
   const besideClip = () => s.swipe.aside() !== null && originIsClip();
   const clipOnCard = () => s.atClip() || besideClip();
@@ -55,6 +106,115 @@ export function GalleryCard(props: { session: GallerySession }) {
     const gap = s.swipe.gap();
     return `translateX(${sideOf(-sign as 1 | -1, gap)})`;
   };
+  return (
+    <Show when={s.listingClip()}>
+      {(one) => (
+        <ClipLayer
+          bv={one().bv}
+          playing={s.playing()}
+          frame={s.clip.frame()}
+          plays={s.clip.plays()}
+          arrive={s.clip.arrive}
+          onPlay={s.clip.play}
+          face={clipOnCard()}
+          swipe
+          style={{ transform: counter() }}
+        />
+      )}
+    </Show>
+  );
+}
+
+function MainPicture(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
+  return (
+    <Show when={s.shown()}>
+      <RemoteImg
+        src={s.blankOld() ? undefined : s.shown()}
+        ref={s.watchSized}
+        class="w-full object-contain rounded-xl bg-surface"
+        style={{
+          ...s.pic.picBox(),
+          transition: s.pic.picMove(),
+          opacity: s.emptyIncoming() || !s.drawn() || s.mark.marked() ? 0 : 1,
+          visibility: s.emptyIncoming() ? "hidden" : "visible",
+        }}
+        onTransitionEnd={(e) => {
+          if (e.propertyName === "height") s.props.onPicHeightChange?.();
+        }}
+        onClick={() => s.tapped()}
+        onLoad={s.arrival.onLoad}
+        onError={s.arrival.onError}
+      />
+    </Show>
+  );
+}
+
+function GalleryPictureBox(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
+  return (
+    <div
+      class={`pic-box relative ${frameDrawn(s.clip.frame()) ? "clip-up" : ""}`}
+      ref={s.pic.watchWidth}
+    >
+      <MainPicture session={s} />
+      {/* The incoming square keeps its own picture while the card returns. The main picture has
+          already switched to the square the card is going back to, so the incoming one rides over
+          it until the bounce ends. */}
+      <ReturnOverlay session={s} />
+      <MarkLayer session={s} />
+      <Show when={s.emptyIncoming()}>
+        <div class="absolute inset-0 rounded-xl bg-surface" />
+      </Show>
+      <LoadingOverlay session={s} />
+      <ClipSlot session={s} />
+      <EdgeBands turns={s.turns} onStep={s.step} />
+      <WaitingLayer
+        up={s.waiting}
+        leaveMs={PICTURE_FADE_MS}
+        class={s.emptyIncoming() || s.blankOld() ? "bg-surface" : undefined}
+      />
+    </div>
+  );
+}
+
+function BesideCard(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
+  return (
+    <Show when={s.swipe.beside()}>
+      {(one) => (
+        <div
+          class="pic-beside absolute inset-y-0 w-full"
+          style={{ left: one().left }}
+        >
+          <Show when={!s.carry.originEmpty()}>
+            <RemoteImg
+              src={s.props.slots[one().at]?.url ?? ""}
+              class="w-full h-full object-contain rounded-xl bg-surface"
+            />
+          </Show>
+          <Show when={s.carry.originEmpty()}>
+            <div class="absolute inset-0 rounded-xl bg-surface" />
+            <WaitingLayer up={() => true} class="bg-surface" />
+          </Show>
+          <Show when={s.carry.originMark()}>
+            {(why) => (
+              <PictureLayer up taps="nowhere" class="bg-surface">
+                <BrokenMark size="2rem" withReason why={why()} />
+              </PictureLayer>
+            )}
+          </Show>
+          <div class="absolute inset-x-0 bottom-0 h-0">
+            <PositionEcho at={one().at} total={s.count()} />
+          </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+export function GalleryCard(props: { session: GallerySession }) {
+  const s = untrack(() => props.session);
   return (
     <>
       <Switch fallback={<div class={`bg-surface-2 ${ART_PLACEHOLDER}`} />}>
@@ -85,141 +245,12 @@ export function GalleryCard(props: { session: GallerySession }) {
                   "z-index": 1,
                 }}
               >
-                <div
-                  class={`pic-box relative ${frameDrawn(s.clip.frame()) ? "clip-up" : ""}`}
-                  ref={s.pic.watchWidth}
-                >
-                  <Show when={s.shown()}>
-                    <RemoteImg
-                      src={s.blankOld() ? undefined : s.shown()}
-                      ref={s.watchSized}
-                      class="w-full object-contain rounded-xl bg-surface"
-                      style={{
-                        ...s.pic.picBox(),
-                        transition: s.pic.picMove(),
-                        opacity:
-                          s.emptyIncoming() || !s.drawn() || s.mark.marked()
-                            ? 0
-                            : 1,
-                        visibility: s.emptyIncoming() ? "hidden" : "visible",
-                      }}
-                      onTransitionEnd={(e) => {
-                        if (e.propertyName === "height")
-                          s.props.onPicHeightChange?.();
-                      }}
-                      onClick={() => s.tapped()}
-                      onLoad={s.arrival.onLoad}
-                      onError={s.arrival.onError}
-                    />
-                  </Show>
-                  {/* The incoming square keeps its own picture while the card returns. The main
-                      picture has already switched to the square the card is going back to, so the
-                      incoming one rides over it until the bounce ends. */}
-                  <Show when={s.swipe.returning() && s.swipe.aside() !== null}>
-                    <RemoteImg
-                      src={s.props.slots[s.swipe.aside()!]?.url ?? ""}
-                      class="absolute inset-0 w-full h-full object-contain rounded-xl bg-surface pointer-events-none"
-                      style={{ "z-index": 1 }}
-                      aria-hidden="true"
-                      onError={onImageError}
-                    />
-                  </Show>
-                  <PictureLayer
-                    up={s.content() === "mark"}
-                    taps={
-                      s.mark.said() === "refused"
-                        ? { href: s.current() }
-                        : "nowhere"
-                    }
-                    label={
-                      s.mark.said() === "refused"
-                        ? tr("detail.openPicture")
-                        : undefined
-                    }
-                    class="bg-surface"
-                    ms={s.swipe.held() ? 0 : undefined}
-                    hidden={s.content() !== "mark"}
-                  >
-                    <BrokenMark size="2.5rem" withReason why={s.mark.said()} />
-                  </PictureLayer>
-                  <Show when={s.emptyIncoming()}>
-                    <div class="absolute inset-0 rounded-xl bg-surface" />
-                  </Show>
-                  <Show when={s.overlay()}>
-                    {(next) => (
-                      <PictureLayer
-                        up={next().ready}
-                        taps={{ pick: () => s.tapped() }}
-                        class="bg-surface"
-                        hidden
-                      >
-                        <RemoteImg
-                          src={next().src}
-                          class="w-full h-full object-contain"
-                          onError={onImageError}
-                        />
-                      </PictureLayer>
-                    )}
-                  </Show>
-                  <Show when={s.listingClip()}>
-                    {(one) => (
-                      <ClipLayer
-                        bv={one().bv}
-                        playing={s.playing()}
-                        frame={s.clip.frame()}
-                        plays={s.clip.plays()}
-                        arrive={s.clip.arrive}
-                        onPlay={s.clip.play}
-                        face={clipOnCard()}
-                        swipe
-                        style={{ transform: counter() }}
-                      />
-                    )}
-                  </Show>
-                  <EdgeBands turns={s.turns} onStep={s.step} />
-                  <WaitingLayer
-                    up={s.waiting}
-                    leaveMs={PICTURE_FADE_MS}
-                    class={
-                      s.emptyIncoming() || s.blankOld()
-                        ? "bg-surface"
-                        : undefined
-                    }
-                  />
-                </div>
+                <GalleryPictureBox session={s} />
                 <div class="relative h-0">
                   <PositionPill at={s.shownAt()} total={s.count()} />
                 </div>
               </div>
-              <Show when={s.swipe.beside()}>
-                {(one) => (
-                  <div
-                    class="pic-beside absolute inset-y-0 w-full"
-                    style={{ left: one().left }}
-                  >
-                    <Show when={!s.carry.originEmpty()}>
-                      <RemoteImg
-                        src={s.props.slots[one().at]?.url ?? ""}
-                        class="w-full h-full object-contain rounded-xl bg-surface"
-                      />
-                    </Show>
-                    <Show when={s.carry.originEmpty()}>
-                      <div class="absolute inset-0 rounded-xl bg-surface" />
-                      <WaitingLayer up={() => true} class="bg-surface" />
-                    </Show>
-                    <Show when={s.carry.originMark()}>
-                      {(why) => (
-                        <PictureLayer up taps="nowhere" class="bg-surface">
-                          <BrokenMark size="2rem" withReason why={why()} />
-                        </PictureLayer>
-                      )}
-                    </Show>
-                    <div class="absolute inset-x-0 bottom-0 h-0">
-                      <PositionEcho at={one().at} total={s.count()} />
-                    </div>
-                  </div>
-                )}
-              </Show>
+              <BesideCard session={s} />
             </div>
             <GalleryStrip
               slots={s.props.slots}

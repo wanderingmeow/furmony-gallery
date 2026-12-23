@@ -143,6 +143,28 @@ export function createGalleryFlow(
     });
   };
 
+  const askSlid = (src: string, job: Job): void => {
+    box.show(src);
+    // A picture already in memory belongs on the moving card now. A fade would draw the same
+    // square twice, once through the slide and once through opacity.
+    if (job.pic) {
+      applyPic(src, job.pic);
+      return;
+    }
+    if (box.ready(src)) {
+      goStill({ src, h: box.heightOf(src) ?? box.height() });
+      return;
+    }
+    toAll().loading({ src, slid });
+  };
+
+  const askPick = (src: string, job: Job): void => {
+    // A strip pick always crossfades, including a picture already in memory: the overlay has to
+    // mount clear before it can fade in.
+    toAll().loading({ src, slid });
+    if (job.pic) applyPic(src, job.pic);
+  };
+
   const ask = (event: Extract<GalleryEvent, { type: "ask" }>): void => {
     const { src } = event;
     if (!src) return;
@@ -157,25 +179,8 @@ export function createGalleryFlow(
       goStill({ src, h: box.height() });
       return;
     }
-    if (slid) {
-      box.show(src);
-      // A picture already in memory belongs on the moving card now. A fade would draw the same
-      // square twice, once through the slide and once through opacity.
-      if (job.pic) {
-        applyPic(src, job.pic);
-        return;
-      }
-      if (box.ready(src)) {
-        goStill({ src, h: box.heightOf(src) ?? box.height() });
-        return;
-      }
-      toAll().loading({ src, slid });
-      return;
-    }
-    // A strip pick always crossfades, including a picture already in memory: the overlay has to
-    // mount clear before it can fade in.
-    toAll().loading({ src, slid });
-    if (job.pic) applyPic(src, job.pic);
+    if (slid) askSlid(src, job);
+    else askPick(src, job);
   };
 
   const hold = (): void => {
@@ -190,6 +195,15 @@ export function createGalleryFlow(
     });
   };
 
+  const onReady = (event: Extract<GalleryEvent, { type: "ready" }>): void => {
+    if (flow().type === "skeleton") {
+      if (event.src === wanted) goStill({ src: event.src, h: 0 });
+      return;
+    }
+    if (event.src !== wanted) return;
+    applyPic(event.src, event.pic);
+  };
+
   const send = (event: GalleryEvent): void => {
     switch (event.type) {
       case "release":
@@ -202,12 +216,7 @@ export function createGalleryFlow(
         ask(event);
         return;
       case "ready":
-        if (flow().type === "skeleton") {
-          if (event.src === wanted) goStill({ src: event.src, h: 0 });
-          return;
-        }
-        if (event.src !== wanted) return;
-        applyPic(event.src, event.pic);
+        onReady(event);
         return;
       case "mark":
         cancelFadeFrame();

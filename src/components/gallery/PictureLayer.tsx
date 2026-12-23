@@ -23,6 +23,31 @@ export type LayerTap =
    *  is drawn to be seen through. */
   | "through";
 
+type TapShape = {
+  href?: string;
+  pick?: () => void;
+};
+
+function tapShape(t: LayerTap): TapShape {
+  if (typeof t !== "object") return {};
+  if ("href" in t) return { href: t.href };
+  if ("pick" in t) return { pick: t.pick };
+  return {};
+}
+
+function tapTag(shape: TapShape): "a" | "button" | "div" {
+  if (shape.href) return "a";
+  if (shape.pick) return "button";
+  return "div";
+}
+
+function tapProps(shape: TapShape): Record<string, unknown> {
+  if (shape.href)
+    return { href: shape.href, target: "_blank", rel: "noopener noreferrer" };
+  if (shape.pick) return { type: "button", onClick: shape.pick };
+  return {};
+}
+
 /**
  * One layer over the gallery's picture: the picture's own box, the same inset, corners and pace. It
  * is laid over the picture because the picture is what holds the box's height, and a layer that took
@@ -46,19 +71,11 @@ export function PictureLayer(props: {
   children?: JSX.Element;
 }): JSX.Element {
   const taps = (): LayerTap => props.taps ?? "through";
-  // Each shape is read once, so the element and the props it is drawn with come from one answer.
-  const href = (): string | undefined => {
-    const t = taps();
-    return typeof t === "object" && "href" in t ? t.href : undefined;
-  };
-  const pick = (): (() => void) | undefined => {
-    const t = taps();
-    return typeof t === "object" && "pick" in t ? t.pick : undefined;
-  };
+  const shape = (): TapShape => tapShape(taps());
   const drawn = () => props.up && taps() !== "through";
   return (
     <Dynamic
-      component={href() ? "a" : pick() ? "button" : "div"}
+      component={tapTag(shape())}
       class={`absolute inset-0 overflow-hidden rounded-xl ease-out transition-opacity ${props.class ?? ""}`}
       style={{
         opacity: props.up ? 1 : 0,
@@ -66,11 +83,7 @@ export function PictureLayer(props: {
         "pointer-events": drawn() ? "auto" : "none",
         ...props.style,
       }}
-      {...(href()
-        ? { href: href(), target: "_blank", rel: "noopener noreferrer" }
-        : pick()
-          ? { type: "button", onClick: pick() }
-          : {})}
+      {...tapProps(shape())}
       aria-label={props.label}
       aria-hidden={props.hidden ? true : undefined}
     >

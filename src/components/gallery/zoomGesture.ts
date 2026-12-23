@@ -40,12 +40,22 @@ export function createZoomGesture(swipe: Swipe) {
     settling: () => void;
   };
 
+  const sync = (moving: boolean, sliding: boolean): void => {
+    const mode = machine().type;
+    if (sliding) {
+      if (mode !== "settling") to.settling();
+      return;
+    }
+    if (moving) {
+      if (mode !== "interactive") to.interactive();
+      return;
+    }
+    if (mode !== "idle") to.idle();
+  };
+
   createEffect(
     on([swipe.moving, swipe.sliding], ([moving, sliding]) => {
-      const mode = machine().type;
-      if (sliding && mode !== "settling") to.settling();
-      else if (!sliding && moving && mode !== "interactive") to.interactive();
-      else if (!sliding && !moving && mode !== "idle") to.idle();
+      sync(moving, sliding);
     }),
   );
 

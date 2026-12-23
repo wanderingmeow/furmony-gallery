@@ -33,43 +33,59 @@ export function createSwipeCarry(
     return true;
   };
 
+  // Past the end the strip gave way and the card stands where the band left it. The square taken
+  // from the other side starts from here, so a reversal answers the finger at once.
+  const begin = (sign: 1 | -1, dx: number): boolean => {
+    const to = neighbour(sign);
+    const stood = motion.anchor() + rubber(dx);
+    if (to === null) {
+      state.setOffset(stood);
+      state.setMoving(true);
+      input.sample(stood);
+      return true;
+    }
+    if (state.offset() !== 0) motion.moveAnchor(stood - dx);
+    state.setCarried({ at: to, from: box.index(), sign });
+    return false;
+  };
+
+  const reverse = (sign: 1 | -1, at: number): number => {
+    const carried = state.carried();
+    if (carried === null || carried.sign === sign || sign * at >= 0) return at;
+    const other = box.index() + sign;
+    if (other >= 0 && other < box.count()) {
+      state.setCarried({ at: other, from: box.index(), sign });
+      input.clearSamples(at);
+      return at;
+    }
+    return -sign * rubber(-sign * at);
+  };
+
+  const advance = (sign: 1 | -1, at: number, dx: number): number => {
+    while (sign * at <= -state.step() && handOver(sign))
+      at = motion.anchor() + dx;
+    return at;
+  };
+
+  const endRubber = (sign: 1 | -1, at: number): number => {
+    const pair = state.carried();
+    if (pair !== null && pair.sign === sign && sign * at <= -state.step()) {
+      return -sign * (state.step() + rubber(-sign * at - state.step()));
+    }
+    return at;
+  };
+
   const move = (x: number, y: number): void => {
     const { dx, dy } = input.delta(x, y);
     // A move that turns out to be vertical belongs to the page under the box. The browser has the
     // answer already: the box asks for `pan-y`.
     if (input.axisOf(dx, dy) !== "x") return;
     const sign = input.direction(x);
-    if (state.carried() === null) {
-      const to = neighbour(sign);
-      // Past the end the strip gave way and the card stands where the band left it. The square taken
-      // from the other side starts from here, so a reversal answers the finger at once.
-      const stood = motion.anchor() + rubber(dx);
-      if (to === null) {
-        state.setOffset(stood);
-        state.setMoving(true);
-        input.sample(stood);
-        return;
-      }
-      if (state.offset() !== 0) motion.moveAnchor(stood - dx);
-      state.setCarried({ at: to, from: box.index(), sign });
-    }
+    if (state.carried() === null && begin(sign, dx)) return;
     let at = motion.anchor() + dx;
-    const turningBack = state.carried();
-    if (turningBack !== null && turningBack.sign !== sign && sign * at < 0) {
-      const other = box.index() + sign;
-      if (other >= 0 && other < box.count()) {
-        state.setCarried({ at: other, from: box.index(), sign });
-        input.clearSamples(at);
-      } else {
-        at = -sign * rubber(-sign * at);
-      }
-    }
-    while (sign * at <= -state.step() && handOver(sign))
-      at = motion.anchor() + dx;
-    const pair = state.carried();
-    if (pair !== null && pair.sign === sign && sign * at <= -state.step()) {
-      at = -sign * (state.step() + rubber(-sign * at - state.step()));
-    }
+    at = reverse(sign, at);
+    at = advance(sign, at, dx);
+    at = endRubber(sign, at);
     state.setOffset(at);
     state.setMoving(true);
     input.sample(at);

@@ -9,6 +9,7 @@ import {
   onMount,
   Show,
   Switch,
+  type Accessor,
 } from "solid-js";
 import {
   CloseOutlined,
@@ -23,6 +24,7 @@ import { usePictureArrival, usePictureMark } from "./usePictureMark";
 import { EdgeBands } from "./EdgeBands";
 import { ClipLayer, createFrameClock, frameDrawn } from "./GalleryClip";
 import type { DebutVideo } from "../../data/debuts";
+import type { SquareKind } from "./slots";
 import { usePanzoom } from "./usePanzoom";
 import { createSwipePaging } from "./useSwipePaging";
 import { createZoomGesture } from "./zoomGesture";
@@ -39,6 +41,9 @@ const CONTROL =
 const ENABLED =
   "cursor-pointer bg-black/40 hover:bg-white/15 active:bg-white/25";
 const DISABLED = "opacity-60 bg-black/20 text-white/40 cursor-not-allowed";
+const CLOSE_KEYS = new Set(["Escape", "x", "X"]);
+const ZOOM_IN_KEYS = new Set(["+", "=", "Add"]);
+const ZOOM_OUT_KEYS = new Set(["-", "_", "Subtract"]);
 
 function ZoomFace(props: {
   url: string;
@@ -81,6 +86,187 @@ function ZoomFace(props: {
         </Show>
       </Match>
     </Switch>
+  );
+}
+
+function OriginFace(props: {
+  swipe: ReturnType<typeof createSwipePaging>;
+  faceUrl: (at: number) => string;
+  faceClip: (at: number) => DebutVideo | undefined;
+  faceFull: (at: number) => string;
+  sharp: Accessor<boolean>;
+  revealFull: (pic: HTMLImageElement) => void;
+  arrival: ReturnType<typeof usePictureArrival>;
+  index: Accessor<number>;
+}) {
+  const at = () => props.swipe.origin();
+  const isHere = () => at() === props.index();
+  return (
+    <>
+      <ZoomFace
+        url={props.faceUrl(at())}
+        clip={props.faceClip(at())}
+        full={isHere() ? props.faceFull(at()) : undefined}
+        sharp={props.sharp()}
+        onFull={props.revealFull}
+        onLoad={isHere() ? props.arrival.onLoad : undefined}
+        onError={isHere() ? props.arrival.onError : undefined}
+      />
+      <Show when={props.sharp()}>
+        <RemoteImg
+          src={props.faceFull(at())}
+          class="absolute inset-0 w-full h-full object-contain"
+        />
+      </Show>
+    </>
+  );
+}
+
+function AsideFace(props: {
+  swipe: ReturnType<typeof createSwipePaging>;
+  faceUrl: (at: number) => string;
+  faceClip: (at: number) => DebutVideo | undefined;
+  arrival: ReturnType<typeof usePictureArrival>;
+  index: Accessor<number>;
+}) {
+  return (
+    <Show when={props.swipe.aside() !== null}>
+      <div
+        class="absolute inset-0"
+        style={{ transform: `translateX(${props.swipe.live()})` }}
+      >
+        <Show when={!imageReady(props.faceUrl(props.swipe.aside()!))}>
+          <div class="absolute inset-0 bg-black" />
+        </Show>
+        <ZoomFace
+          url={props.faceUrl(props.swipe.aside()!)}
+          clip={props.faceClip(props.swipe.aside()!)}
+          onLoad={
+            props.swipe.aside() === props.index()
+              ? props.arrival.onLoad
+              : undefined
+          }
+          onError={
+            props.swipe.aside() === props.index()
+              ? props.arrival.onError
+              : undefined
+          }
+        />
+      </div>
+    </Show>
+  );
+}
+
+function MarkLayer(props: {
+  mark: ReturnType<typeof usePictureMark>;
+  content: Accessor<SquareKind>;
+  fullUrl: string;
+}) {
+  return (
+    <PictureLayer
+      up={props.content() === "mark"}
+      taps={
+        props.mark.said() === "refused" ? { href: props.fullUrl } : "nowhere"
+      }
+      label={
+        props.mark.said() === "refused" ? tr("detail.openPicture") : undefined
+      }
+      class="bg-black"
+      hidden={props.content() !== "mark"}
+    >
+      <BrokenMark size="3rem" withReason why={props.mark.said()} />
+    </PictureLayer>
+  );
+}
+
+function ClipSlot(props: {
+  clipHere: () => DebutVideo | undefined;
+  clock: ReturnType<typeof createFrameClock>;
+}) {
+  return (
+    <Show when={props.clipHere()}>
+      {(one) => (
+        <ClipLayer
+          bv={one().bv}
+          playing={props.clock.playing()}
+          frame={props.clock.frame()}
+          plays={props.clock.plays()}
+          arrive={props.clock.arrive}
+          onPlay={props.clock.play}
+          onToggle={() =>
+            props.clock.playing() ? props.clock.stop() : props.clock.play()
+          }
+          swipe
+        />
+      )}
+    </Show>
+  );
+}
+
+function ZoomControls(props: {
+  content: Accessor<SquareKind>;
+  atMax: Accessor<boolean>;
+  fitted: Accessor<boolean>;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  onClose: () => void;
+  count: number;
+  index: Accessor<number>;
+  showCounter: Accessor<boolean>;
+}) {
+  return (
+    <>
+      <button
+        class={`${CONTROL} ${ENABLED} absolute w-11 h-11 rounded-full
+        top-[calc(1rem+var(--safe-top))] left-[calc(1rem+var(--safe-left))]`}
+        onClick={() => props.onClose()}
+        aria-label={tr("zoom.close")}
+        title={tr("zoom.close")}
+      >
+        <AntIcon icon={CloseOutlined} size={22} />
+      </button>
+
+      {/* A clip keeps its cover, not the picture's controls. */}
+      <Show when={props.content() === "picture"}>
+        <div
+          class="absolute flex flex-col gap-2 bottom-[calc(1.5rem+var(--safe-bottom))]
+          right-[calc(1.5rem+var(--safe-right))]"
+        >
+          <button
+            class={`${CONTROL} w-9 h-9 rounded ${
+              props.atMax() ? DISABLED : ENABLED
+            }`}
+            disabled={props.atMax()}
+            aria-label={tr("zoom.in")}
+            title={tr("zoom.in")}
+            onClick={() => props.zoomIn()}
+          >
+            <AntIcon icon={ZoomInOutlined} size={20} />
+          </button>
+          <button
+            class={`${CONTROL} w-9 h-9 rounded ${
+              props.fitted() ? DISABLED : ENABLED
+            }`}
+            disabled={props.fitted()}
+            aria-label={tr("zoom.out")}
+            title={tr("zoom.out")}
+            onClick={() => props.zoomOut()}
+          >
+            <AntIcon icon={ZoomOutOutlined} size={20} />
+          </button>
+        </div>
+      </Show>
+
+      {/* The bar for a late frame takes the bottom of the screen, so the count stands aside. */}
+      <Show when={props.showCounter()}>
+        <span
+          class="pointer-events-none backdrop-blur-lg absolute left-1/2 -translate-x-1/2 px-2 py-1
+          rounded bg-black/50 text-white text-xs bottom-[calc(1.5rem+var(--safe-bottom))]"
+        >
+          {props.index() + 1} / {props.count}
+        </span>
+      </Show>
+    </>
   );
 }
 
@@ -259,35 +445,34 @@ export function FullScreenZoom(props: {
       coverClick = undefined;
       coverTimer = undefined;
     };
+    const controlTarget = (target: EventTarget | null): boolean =>
+      target instanceof Element && !!target.closest("button, .pic-edge");
+    // The clip's cover is a button, but a finger must be able to slide from it. A tap still
+    // reaches the button and asks for the player.
+    const coverTarget = (target: EventTarget | null): boolean =>
+      target instanceof Element &&
+      !!target.closest(`[aria-label="${tr("detail.playDebut")}"]`);
     const onDown = (e: PointerEvent): void => {
-      const target = e.target;
-      const onControl =
-        target instanceof Element && target.closest("button, .pic-edge");
-      // The clip's cover is a button, but a finger must be able to slide from it. A tap still
-      // reaches the button and asks for the player.
-      const onCover =
-        target instanceof Element &&
-        target.closest(`[aria-label="${tr("detail.playDebut")}"]`);
+      const onCover = coverTarget(e.target);
       if (
         !level.fitted() ||
         e.pointerType !== "touch" ||
-        (onControl && !onCover) ||
+        (controlTarget(e.target) && !onCover) ||
         !gesture.press(e)
       )
         return;
-      coverPressed = !!onCover;
+      coverPressed = onCover;
       coverDragged = false;
       clearCoverClick();
-      if (coverPressed) {
-        coverClick = (event) => {
-          clearCoverClick();
-          if (!coverDragged) return;
-          event.preventDefault();
-          event.stopPropagation();
-        };
-        window.addEventListener("click", coverClick, true);
-        coverTimer = setTimeout(clearCoverClick, 600);
-      }
+      if (!coverPressed) return;
+      coverClick = (event) => {
+        clearCoverClick();
+        if (!coverDragged) return;
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      window.addEventListener("click", coverClick, true);
+      coverTimer = setTimeout(clearCoverClick, 600);
     };
     const onMove = (e: PointerEvent): void => {
       if (!level.fitted()) return;
@@ -305,15 +490,19 @@ export function FullScreenZoom(props: {
     });
 
     // Keys are bound on the document, so they answer whoever holds the focus.
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "x" || e.key === "X") props.onClose();
-      else if (e.key === "+" || e.key === "=" || e.key === "Add") zoom.zoomIn();
-      else if (e.key === "-" || e.key === "_" || e.key === "Subtract")
-        zoom.zoomOut();
+    const keyAction = (key: string): (() => void) | undefined => {
+      if (CLOSE_KEYS.has(key)) return props.onClose;
+      if (ZOOM_IN_KEYS.has(key)) return zoom.zoomIn;
+      if (ZOOM_OUT_KEYS.has(key)) return zoom.zoomOut;
+      return undefined;
     };
+    const handler = (e: KeyboardEvent): void => keyAction(e.key)?.();
     document.addEventListener("keydown", handler);
     onCleanup(() => document.removeEventListener("keydown", handler));
   });
+
+  const showCounter = () =>
+    props.count > 1 && !(clipHere() && clock.frame() === "late");
 
   // The overlay is z-[70], above the sheet's z-[60]: it opens from inside the sheet and has to cover it.
   return (
@@ -336,85 +525,34 @@ export function FullScreenZoom(props: {
             moving layer can show the square riding in beside it. */}
         <div class="absolute inset-0">
           <div ref={stage} class="relative w-full h-full">
-            <ZoomFace
-              url={faceUrl(swipe.origin())}
-              clip={faceClip(swipe.origin())}
-              full={
-                swipe.origin() === props.index()
-                  ? faceFull(swipe.origin())
-                  : undefined
-              }
-              sharp={sharp()}
-              onFull={revealFull}
-              onLoad={
-                swipe.origin() === props.index() ? arrival.onLoad : undefined
-              }
-              onError={
-                swipe.origin() === props.index() ? arrival.onError : undefined
-              }
+            <OriginFace
+              swipe={swipe}
+              faceUrl={faceUrl}
+              faceClip={faceClip}
+              faceFull={faceFull}
+              sharp={sharp}
+              revealFull={revealFull}
+              arrival={arrival}
+              index={props.index}
             />
-            <Show when={sharp()}>
-              <RemoteImg
-                src={faceFull(swipe.origin())}
-                class="absolute inset-0 w-full h-full object-contain"
-              />
-            </Show>
           </div>
         </div>
 
-        <Show when={swipe.aside() !== null}>
-          <div
-            class="absolute inset-0"
-            style={{ transform: `translateX(${swipe.live()})` }}
-          >
-            {/* The incoming square owns its black. A picture still in the network must not show the
-                square that the reader is carrying away. */}
-            <Show when={!imageReady(faceUrl(swipe.aside()!))}>
-              <div class="absolute inset-0 bg-black" />
-            </Show>
-            <ZoomFace
-              url={faceUrl(swipe.aside()!)}
-              clip={faceClip(swipe.aside()!)}
-              onLoad={
-                swipe.aside() === props.index() ? arrival.onLoad : undefined
-              }
-              onError={
-                swipe.aside() === props.index() ? arrival.onError : undefined
-              }
-            />
-          </div>
-        </Show>
+        <AsideFace
+          swipe={swipe}
+          faceUrl={faceUrl}
+          faceClip={faceClip}
+          arrival={arrival}
+          index={props.index}
+        />
 
         {/* The way out of a picture that will not come. The layer takes no tap of its own, so the view
           still closes under a finger, and the link is the one part that answers. */}
-        <PictureLayer
-          up={content() === "mark"}
-          taps={mark.said() === "refused" ? { href: props.fullUrl } : "nowhere"}
-          label={
-            mark.said() === "refused" ? tr("detail.openPicture") : undefined
-          }
-          class="bg-black"
-          hidden={content() !== "mark"}
-        >
-          <BrokenMark size="3rem" withReason why={mark.said()} />
-        </PictureLayer>
+        <MarkLayer mark={mark} content={content} fullUrl={props.fullUrl} />
 
         {/* The player stands on the black of the view, and the view keeps its own taps: a tap on the
           frame belongs to the frame, and a tap on the bars beside it closes the view. */}
-        <Show when={clipHere()}>
-          {(one) => (
-            <ClipLayer
-              bv={one().bv}
-              playing={clock.playing()}
-              frame={clock.frame()}
-              plays={clock.plays()}
-              arrive={clock.arrive}
-              onPlay={clock.play}
-              onToggle={() => (clock.playing() ? clock.stop() : clock.play())}
-              swipe
-            />
-          )}
-        </Show>
+        <ClipSlot clipHere={clipHere} clock={clock} />
 
         {/* The wait takes no tap, so the view still closes under a finger. The player has its own bar
           for a frame that is late. */}
@@ -430,54 +568,17 @@ export function FullScreenZoom(props: {
           view. */}
       <EdgeBands turns={turns} onStep={step} />
 
-      <button
-        class={`${CONTROL} ${ENABLED} absolute w-11 h-11 rounded-full
-        top-[calc(1rem+var(--safe-top))] left-[calc(1rem+var(--safe-left))]`}
-        onClick={() => props.onClose()}
-        aria-label={tr("zoom.close")}
-        title={tr("zoom.close")}
-      >
-        <AntIcon icon={CloseOutlined} size={22} />
-      </button>
-
-      {/* A clip keeps its cover, not the picture's controls. */}
-      <Show when={content() === "picture"}>
-        <div
-          class="absolute flex flex-col gap-2 bottom-[calc(1.5rem+var(--safe-bottom))]
-          right-[calc(1.5rem+var(--safe-right))]"
-        >
-          <button
-            class={`${CONTROL} w-9 h-9 rounded ${atMax() ? DISABLED : ENABLED}`}
-            disabled={atMax()}
-            aria-label={tr("zoom.in")}
-            title={tr("zoom.in")}
-            onClick={() => zoom.zoomIn()}
-          >
-            <AntIcon icon={ZoomInOutlined} size={20} />
-          </button>
-          <button
-            class={`${CONTROL} w-9 h-9 rounded ${
-              level.fitted() ? DISABLED : ENABLED
-            }`}
-            disabled={level.fitted()}
-            aria-label={tr("zoom.out")}
-            title={tr("zoom.out")}
-            onClick={() => zoom.zoomOut()}
-          >
-            <AntIcon icon={ZoomOutOutlined} size={20} />
-          </button>
-        </div>
-      </Show>
-
-      {/* The bar for a late frame takes the bottom of the screen, so the count stands aside. */}
-      <Show when={props.count > 1 && !(clipHere() && clock.frame() === "late")}>
-        <span
-          class="pointer-events-none backdrop-blur-lg absolute left-1/2 -translate-x-1/2 px-2 py-1
-          rounded bg-black/50 text-white text-xs bottom-[calc(1.5rem+var(--safe-bottom))]"
-        >
-          {props.index() + 1} / {props.count}
-        </span>
-      </Show>
+      <ZoomControls
+        content={content}
+        atMax={atMax}
+        fitted={level.fitted}
+        zoomIn={zoom.zoomIn}
+        zoomOut={zoom.zoomOut}
+        onClose={props.onClose}
+        count={props.count}
+        index={props.index}
+        showCounter={showCounter}
+      />
     </div>
   );
 }
