@@ -37,15 +37,22 @@ export function Sheet(props: {
   const footerHost = document.createElement("div");
   let sheetEl: HTMLDivElement | null = null;
 
-  // The innermost scroller, because in a panel the finger is on the right column.
+  // The innermost scroller, because in a panel the finger is on the right column. The sheet's
+  // content still contains the left column, so the touch blocker lets a finger on the strip
+  // through to its own horizontal scroller.
   // eslint-disable-next-line solid/reactivity -- holdScroll tracks it inside its own effect
-  holdScroll(
-    open,
-    () =>
-      sheetEl?.querySelector<HTMLElement>(COL_SCROLLER) ??
-      sheetEl?.querySelector<HTMLElement>(SCROLLER) ??
-      null,
-  );
+  holdScroll(open, () => {
+    const content = sheetEl?.querySelector<HTMLElement>(SCROLLER);
+    const scroller =
+      sheetEl?.querySelector<HTMLElement>(COL_SCROLLER) ?? content;
+    if (!sheetEl || !content || !scroller) return null;
+    return {
+      contains: (node) => content.contains(node),
+      scrollTop: scroller.scrollTop,
+      clientHeight: scroller.clientHeight,
+      scrollHeight: scroller.scrollHeight,
+    };
+  });
 
   const presence = useSheetPresence({
     open,

@@ -57,12 +57,14 @@
 :root {
   --touch-page: pan-y pinch-zoom;
   --touch-scroller: pan-x pan-y pinch-zoom;
+  --touch-x: pan-x pinch-zoom;
 }
 
 @supports (-webkit-touch-callout: none) {
   :root {
     --touch-page: pan-y;
     --touch-scroller: pan-x pan-y;
+    --touch-x: pan-x;
   }
 }
 
@@ -157,6 +159,12 @@ body[data-scroll-locked] {
 .overflow-y-auto,
 .overflow-x-auto {
   touch-action: var(--touch-scroller);
+}
+
+/* The detail strip scrolls sideways only. With both axes allowed, a slightly diagonal drag locks
+   to the sheet's vertical scroller and the strip never moves. */
+.detail-thumb-row {
+  touch-action: var(--touch-x);
 }
 
 /* iOS Safari keeps scrolling the viewport once an inner scroller hits its edge. `contain` keeps the

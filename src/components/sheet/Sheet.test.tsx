@@ -262,6 +262,34 @@ describe("the panel on a landscape screen", () => {
     expect(dismissed).not.toHaveBeenCalled();
     expect(frame().style.transform).not.toContain("translateY");
   });
+
+  it("lets a finger on the left column scroll its own row", () => {
+    dismissed = vi.fn();
+    mount(
+      () => (
+        <Sheet open={() => true} onDismiss={dismissed}>
+          {() => (
+            <div>
+              <div id="strip" />
+              <div data-sheet-col-scroll="" />
+            </div>
+          )}
+        </Sheet>
+      ),
+      PANEL,
+    );
+    const strip = document.getElementById("strip")!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        touches: [{ identifier: 1, clientX: x, clientY: y }],
+      });
+      strip.dispatchEvent(event);
+      return event;
+    };
+    fire("touchstart", 200, 100);
+    expect(fire("touchmove", 100, 100).defaultPrevented).toBe(false);
+  });
 });
 
 const scroller = () => document.querySelector("[data-sheet-scroll]")!;

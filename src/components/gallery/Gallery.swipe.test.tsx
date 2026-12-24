@@ -736,7 +736,7 @@ describe("the card a finger carries", () => {
 
   it("keeps the strip out of the card that moves", () => {
     const { host, done } = two();
-    const strip = card(host).nextElementSibling!;
+    const strip = host.querySelector<HTMLDivElement>(".overflow-x-auto")!;
     expect(
       strip.querySelector("img"),
       "the thumbnails stand below",

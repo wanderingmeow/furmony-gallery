@@ -228,29 +228,31 @@ export function GalleryCard(props: { session: GallerySession }) {
         </Match>
         <Match when={s.count() > 0}>
           <div>
-            <div
-              class="pic-card no-pick relative"
-              ref={s.swipe.watch}
-              style={{ transform: `translateX(${s.swipe.offset()}px)` }}
-              onPointerDown={(e) => s.swipe.onPointerDown(e)}
-              onPointerMove={(e) => s.swipe.onPointerMove(e)}
-              onPointerUp={(e) => s.swipe.onPointerUp(e)}
-              onPointerCancel={(e) => s.swipe.onPointerCancel(e)}
-            >
+            <div class="overflow-hidden">
               <div
-                class="pic-live"
-                style={{
-                  transform: `translateX(${s.swipe.live()})`,
-                  position: "relative",
-                  "z-index": 1,
-                }}
+                class="pic-card no-pick relative"
+                ref={s.swipe.watch}
+                style={{ transform: `translateX(${s.swipe.offset()}px)` }}
+                onPointerDown={(e) => s.swipe.onPointerDown(e)}
+                onPointerMove={(e) => s.swipe.onPointerMove(e)}
+                onPointerUp={(e) => s.swipe.onPointerUp(e)}
+                onPointerCancel={(e) => s.swipe.onPointerCancel(e)}
               >
-                <GalleryPictureBox session={s} />
-                <div class="relative h-0">
-                  <PositionPill at={s.shownAt()} total={s.count()} />
+                <div
+                  class="pic-live"
+                  style={{
+                    transform: `translateX(${s.swipe.live()})`,
+                    position: "relative",
+                    "z-index": 1,
+                  }}
+                >
+                  <GalleryPictureBox session={s} />
+                  <div class="relative h-0">
+                    <PositionPill at={s.shownAt()} total={s.count()} />
+                  </div>
                 </div>
+                <BesideCard session={s} />
               </div>
-              <BesideCard session={s} />
             </div>
             <GalleryStrip
               slots={s.props.slots}

@@ -7,7 +7,7 @@ import {
   untrack,
   type Accessor,
 } from "solid-js";
-import { scrollLock } from "../../draw/scrollLock";
+import { scrollLock, type Scrollable } from "../../draw/scrollLock";
 
 /** Dim alone leaves the page behind reading as content; the blur is what turns it into background. */
 export const BACKDROP = "absolute inset-0 bg-black/30 backdrop-blur-md";
@@ -24,7 +24,7 @@ export const BACKDROP_OUT =
  *  is looked up when the touch arrives. */
 export function holdScroll(
   open: () => boolean,
-  getScrollable: () => HTMLElement | null,
+  getScrollable: () => Scrollable | null,
 ): void {
   createEffect(
     on(open, (up) => {
@@ -92,6 +92,19 @@ const FOCUSABLE =
   " select:not([disabled]), textarea:not([disabled])," +
   ' [tabindex]:not([tabindex="-1"])';
 
+function wrapTab(plate: HTMLElement, event: KeyboardEvent): void {
+  const stops = [...plate.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (stops.length === 0) return;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const at = document.activeElement;
+  const back = event.shiftKey && (at === first || at === plate);
+  const forward = !event.shiftKey && at === last;
+  if (!back && !forward) return;
+  event.preventDefault();
+  (back ? last : first).focus();
+}
+
 /**
  * While a layer is up, focus stays inside it and returns where it was: the plate takes the first
  * focus, Tab wraps at both ends, Escape answers as cancel, and the page outside stops taking input.
@@ -123,19 +136,7 @@ export function holdFocus(options: {
           return;
         }
         const plate = options.getPlate();
-        if (event.key !== "Tab" || !plate) return;
-        const stops = [...plate.querySelectorAll<HTMLElement>(FOCUSABLE)];
-        if (stops.length === 0) return;
-        const first = stops[0];
-        const last = stops[stops.length - 1];
-        const at = document.activeElement;
-        if (event.shiftKey && (at === first || at === plate)) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && at === last) {
-          event.preventDefault();
-          first.focus();
-        }
+        if (event.key === "Tab" && plate) wrapTab(plate, event);
       };
       document.addEventListener("keydown", onKey);
       onCleanup(() => {

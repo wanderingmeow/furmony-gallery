@@ -150,7 +150,7 @@ function VideoThumb(props: {
     <button
       type="button"
       data-clip=""
-      class={`${DETAIL_THUMB} relative shrink-0 cursor-pointer overflow-hidden rounded-md border-2 p-0 text-left`}
+      class={`${DETAIL_THUMB} relative shrink-0 cursor-pointer clip-no-scroll rounded-md border-2 p-0 text-left`}
       style={{
         "border-color": props.active ? "var(--color-accent)" : "transparent",
       }}
@@ -185,7 +185,7 @@ function SelectorThumb(props: {
     // spread is read once, and the highlight would stay on the picture the user left behind.
     <div
       data-thumb={props.mark}
-      class={`${DETAIL_THUMB} cursor-pointer overflow-hidden rounded-md border-2`}
+      class={`${DETAIL_THUMB} cursor-pointer clip-no-scroll rounded-md border-2`}
       style={{
         "border-color": props.active ? "var(--color-accent)" : "transparent",
       }}

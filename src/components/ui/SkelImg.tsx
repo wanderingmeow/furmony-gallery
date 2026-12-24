@@ -71,7 +71,7 @@ export function SkelImg(
   return (
     <div
       {...rest}
-      class={`relative overflow-hidden ${own.box ?? ""} ${
+      class={`relative clip-no-scroll ${own.box ?? ""} ${
         filled() || marked() ? "bg-surface-2" : SK_FILL
       }`}
     >

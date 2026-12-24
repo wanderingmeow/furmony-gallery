@@ -130,7 +130,7 @@ export const ART_PLACEHOLDER = "h-72 w-full rounded-xl";
  *  reach. GallerySkeleton draws the same strip, so the thumbs cannot push the table down when they
  *  arrive. */
 export const DETAIL_THUMB_ROW =
-  "mt-2 overflow-x-auto overscroll-x-contain no-scrollbar";
+  "detail-thumb-row mt-2 overflow-x-auto overscroll-x-contain no-scrollbar";
 export const DETAIL_THUMB_INNER = "flex gap-1.5 w-max mx-auto";
 export const DETAIL_THUMB = "w-15 h-15 shrink-0 rounded-md";
 // A border's inner curve is the box's radius less its own width, which is where the picture ends.
