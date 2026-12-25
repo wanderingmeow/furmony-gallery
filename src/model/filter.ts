@@ -13,6 +13,7 @@ import {
   isUnavailable,
   listingIdLabel,
   listingSearchIdPrefixes,
+  publishDate,
   shelfStatusLabel,
   type ShelfMode,
 } from "./domain";
@@ -129,21 +130,96 @@ export interface ComputeOptions {
   keepOrder?: boolean;
 }
 
-// The time order is the id order. On the full list an id and a publish time agree on every row
-// that has a time at all, and an id is never missing, so a row without one keeps the place that
-// its neighbors hold.
-const timeRank = (l: AdoptListing) => l.adoptId;
-
 const by =
   (key: (l: AdoptListing) => number) => (a: AdoptListing, b: AdoptListing) =>
     key(a) - key(b);
 
-const SORTS: Record<SortMode, (a: AdoptListing, b: AdoptListing) => number> = {
-  timeDesc: by((l) => -timeRank(l)),
-  timeAsc: by(timeRank),
+const PRICE_SORTS: Record<
+  "priceAsc" | "priceDesc",
+  (a: AdoptListing, b: AdoptListing) => number
+> = {
   priceAsc: by(displayPrice),
   priceDesc: by((l) => -displayPrice(l)),
 };
+
+function knownTimeRanks(byId: AdoptListing[]): Map<number, number> {
+  const known = new Map<number, number>();
+  for (const l of byId) {
+    const d = publishDate(l);
+    if (d) known.set(l.adoptId, d.getTime());
+  }
+  return known;
+}
+
+function nearestTimeRank(
+  byId: AdoptListing[],
+  known: Map<number, number>,
+  index: number,
+): number | undefined {
+  for (let j = index - 1; j >= 0; j--) {
+    const v = known.get(byId[j].adoptId);
+    if (v !== undefined) return v;
+  }
+  for (let j = index + 1; j < byId.length; j++) {
+    const v = known.get(byId[j].adoptId);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
+/** A timestamp for each row's posting day. A row with no readable createTime takes the timestamp of
+ *  the closest row by adoptId that has one, so an undated row keeps the place its neighbours hold.
+ *  When no row carries a date at all, the id stands in for the time. */
+function timeRanks(rows: AdoptListing[]): Map<number, number> {
+  const byId = rows.slice().sort((a, b) => a.adoptId - b.adoptId);
+  const known = knownTimeRanks(byId);
+  if (known.size === 0) {
+    const out = new Map<number, number>();
+    for (const l of byId) out.set(l.adoptId, l.adoptId);
+    return out;
+  }
+  const out = new Map<number, number>();
+  for (let i = 0; i < byId.length; i++) {
+    const l = byId[i];
+    const own = known.get(l.adoptId);
+    if (own !== undefined) {
+      out.set(l.adoptId, own);
+      continue;
+    }
+    out.set(l.adoptId, nearestTimeRank(byId, known, i) ?? l.adoptId);
+  }
+  return out;
+}
+
+function rankOf(ranks: Map<number, number>, id: number): number {
+  return ranks.get(id) ?? id;
+}
+
+function compareTime(
+  a: AdoptListing,
+  b: AdoptListing,
+  ranks: Map<number, number>,
+  dir: number,
+): number {
+  const ra = rankOf(ranks, a.adoptId);
+  const rb = rankOf(ranks, b.adoptId);
+  if (ra !== rb) return (ra - rb) * dir;
+  return (a.adoptId - b.adoptId) * dir;
+}
+
+function sortResult(
+  rows: AdoptListing[],
+  result: AdoptListing[],
+  sort: SortMode,
+): void {
+  if (sort === "priceAsc" || sort === "priceDesc") {
+    result.sort(PRICE_SORTS[sort]);
+    return;
+  }
+  const ranks = timeRanks(rows);
+  const dir = sort === "timeAsc" ? 1 : -1;
+  result.sort((a, b) => compareTime(a, b, ranks, dir));
+}
 
 /** The text match. Digits open two extra doors - a partial 编号 and a partial handle - because
  *  those are what people type from memory, and both are matched as prefixes, not substrings. On
@@ -233,7 +309,7 @@ export function compute(o: ComputeOptions): AdoptListing[] {
       break;
   }
 
-  if (!keepOrder) result.sort(SORTS[sort]);
+  if (!keepOrder) sortResult(rows, result, sort);
   if (query) result = result.filter(matchesQuery(query, socials));
   return result;
 }

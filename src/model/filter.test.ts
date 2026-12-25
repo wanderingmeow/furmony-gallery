@@ -247,9 +247,9 @@ describe("compute - sort modes", () => {
     ).toEqual([1, 2]);
   });
 
-  it("timeDesc sorts by id desc", () => {
+  it("timeDesc sorts by createTime desc", () => {
     // The fixture gives ids and createTime values that disagree, so the test fails if the sort
-    // reads createTime again.
+    // falls back to the id.
     const rows = [
       listing(1, { createTime: "2024-01-01 10:00:00" }),
       listing(2, { createTime: "2024-03-01 10:00:00" }),
@@ -267,7 +267,7 @@ describe("compute - sort modes", () => {
           wishlist: EMPTY_MAP,
         }),
       ),
-    ).toEqual([3, 2, 1]);
+    ).toEqual([2, 3, 1]);
   });
 
   it("timeAsc sorts ascending", () => {
@@ -290,7 +290,7 @@ describe("compute - sort modes", () => {
     ).toEqual([1, 2]);
   });
 
-  it("a row with no createTime keeps its place in the id order", () => {
+  it("a row with no createTime keeps its place beside its id neighbours", () => {
     const rows = [
       listing(10, { createTime: "2024-01-01 10:00:00" }),
       listing(20),

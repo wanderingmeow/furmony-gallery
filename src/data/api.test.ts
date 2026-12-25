@@ -69,6 +69,7 @@ describe.skipIf(!haveFixtures)(
 
       const ids = rows.map((l: AdoptListing) => l.adoptId);
       expect(new Set(ids).size, "ids are unique").toBe(ids.length);
+      expect(ids, "the extra listing is in the fallback shelf").toContain(1);
     });
   },
 );
@@ -87,6 +88,15 @@ describe("listing provider selection", () => {
           "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/listings.json",
         ],
         mock: "listings_sample",
+      },
+      {
+        urls: [
+          "https://testingcf.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/extra-listings.json",
+          "https://gcore.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/extra-listings.json",
+          "https://fastly.jsdelivr.net/gh/wanderingmeow/furmony-gallery@static/extra-listings.json",
+          "https://raw.githubusercontent.com/wanderingmeow/furmony-gallery/static/extra-listings.json",
+        ],
+        mock: "extra_listings_sample",
       },
     ]);
     expect(

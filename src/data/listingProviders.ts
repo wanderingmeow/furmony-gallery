@@ -51,8 +51,9 @@ interface ProviderConfig {
 }
 
 // Each provider holds one endpoint group per independent list. Official's listing and series
-// endpoints are peer groups; a fallback group is the mirrors for the one static shelf; Starfire
-// has one shop endpoint. Every group is fetched and its rows merged by id.
+// endpoints are peer groups; the fallback shelf is the main list plus the hand-written extras that
+// the studio no longer publishes; Starfire has one shop endpoint. Every group is fetched and its
+// rows merged by id.
 export const LISTING_PROVIDERS = {
   official: {
     source: SOURCE_FURMONY,
@@ -74,6 +75,12 @@ export const LISTING_PROVIDERS = {
       {
         urls: MIRROR_HOSTS.map((host) => mirrorFile(host, "listings.json")),
         mock: "listings_sample",
+      },
+      {
+        urls: MIRROR_HOSTS.map((host) =>
+          mirrorFile(host, "extra-listings.json"),
+        ),
+        mock: "extra_listings_sample",
       },
     ],
     paginates: false,
