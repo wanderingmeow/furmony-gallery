@@ -49,7 +49,7 @@ const HDSLB_SIZES: Record<Stepped, string> = {
   badge: "@180w",
 };
 
-const HDSLB_URL = /^https:\/\/i\d\.hdslb\.com\//i;
+const HDSLB_URL = /^https:\/\/(?:i\d\.hdslb\.com|album\.biliimg\.com)\//i;
 
 // A second suffix on a path that carries one is answered 400.
 const hdslbSized = (url: string): boolean =>

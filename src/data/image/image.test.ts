@@ -334,6 +334,14 @@ describe("sizedUrl", () => {
     expect(img.sizedUrl(bili, "badge")).toBe(`${bili}@180w.webp`);
   });
 
+  it("writes the size on the path for an album Bilibili address", () => {
+    const album = "https://album.biliimg.com/bfs/new_dyn/7519fd93.jpg";
+    expect(img.sizedUrl(album, "detail")).toBe(`${album}@1300w.webp`);
+    expect(img.sizedUrl(album, "card")).toBe(`${album}@600w.webp`);
+    expect(img.sizedUrl(album, "badge")).toBe(`${album}@180w.webp`);
+    expect(img.sizedUrl(album, "full")).toBe(album);
+  });
+
   it("asks Bilibili for a format only after the browser says it can", () => {
     const bili = "https://i1.hdslb.com/bfs/new_dyn/a.jpg";
     expect(img.sizedUrl(bili, "detail")).toMatch(/\.webp$/);
