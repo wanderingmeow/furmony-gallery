@@ -1,0 +1,65 @@
+{
+  "total": 1,
+  "rows": [
+    {
+      "adoptId": 1,
+      "adoptName": "貅太",
+      "paintersId": 0,
+      "productId": 0,
+      "adoptPicture": "https://m.qpic.cn/psc?/V51MjhpW0hGRJp3M1Rtl1PxP4a2Dkqvh/ruAMsa53pVQWN7FLK88i5odZgvWmY2Pn7ZNPy.wKqy8oU15K4KR*rLQ7gMwQKA7jA0ExLsmhApQTh*cc.7*o24oqsNzzxozw1b0fVn3*kSE!/b",
+      "adoptHeadPicture": "https://m.qpic.cn/psc?/V51MjhpW0hGRJp3M1Rtl1PxP4a2Dkqvh/ruAMsa53pVQWN7FLK88i5odZgvWmY2Pn7ZNPy.wKqy8oU15K4KR*rLQ7gMwQKA7jA0ExLsmhApQTh*cc.7*o24oqsNzzxozw1b0fVn3*kSE!/b",
+      "raceId": 12,
+      "allcost": 0,
+      "earnest": 0,
+      "nonrecurringExpense": 0,
+      "status": 1,
+      "isShow": 0,
+      "isLock": 2,
+      "createTime": "2023-02-25 00:00:00",
+      "updateTime": "2026-07-22 20:22:25",
+      "detailDescription": "鸿萌造物的官方吉祥物，貅太",
+      "harmonyAdoptDetails": [
+        {
+          "detailPicture": "https://m.qpic.cn/psc?/V51MjhpW0hGRJp3M1Rtl1PxP4a2Dkqvh/ruAMsa53pVQWN7FLK88i5odZgvWmY2Pn7ZNPy.wKqy8oU15K4KR*rLQ7gMwQKA7jA0ExLsmhApQTh*cc.7*o24oqsNzzxozw1b0fVn3*kSE!/b"
+        }
+      ],
+      "harmonyAdoptColorVos": [
+        {
+          "colorId": 3,
+          "harmonyColor": {
+            "colorId": 3,
+            "colorName": "蓝"
+          }
+        },
+        {
+          "colorId": 4,
+          "harmonyColor": {
+            "colorId": 4,
+            "colorName": "白"
+          }
+        },
+        {
+          "colorId": 8,
+          "harmonyColor": {
+            "colorId": 8,
+            "colorName": "橙"
+          }
+        }
+      ],
+      "harmonyProduct": {
+        "productId": 0,
+        "productName": "全装"
+      },
+      "harmonyRace": {
+        "raceId": 12,
+        "raceName": "神兽"
+      },
+      "harmonyPainterVo": {
+        "painterid": 0,
+        "painterName": "鸿萌造物"
+      }
+    }
+  ],
+  "code": 200,
+  "msg": "ok"
+}
