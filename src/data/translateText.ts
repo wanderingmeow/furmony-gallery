@@ -29,6 +29,7 @@ const TRANSLATE_TARGET: Partial<Record<string, string>> = {
   zh_tw: "zh-TW",
   ja: "ja",
   en: "en",
+  ko: "ko",
 };
 
 /**

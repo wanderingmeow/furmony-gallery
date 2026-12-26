@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { SettingsPanel } from "./SettingsPanel";
 import { tr } from "../../i18n";
+import { setLocale } from "../../i18n/locale";
 
 const calls = vi.hoisted(() => [] as string[]);
 const flags = vi.hoisted(() => ({ rebellion: false, unlocked: true }));
@@ -121,6 +122,7 @@ afterEach(() => {
   push = state({ hidden: false, on: false, line: "", busy: false });
   picks = { new: true, lock: true };
   hint = "";
+  setLocale("zh");
 });
 
 describe("SettingsPanel", () => {
@@ -166,6 +168,26 @@ describe("SettingsPanel", () => {
     draw();
     switchRow("设定搜索增强").click();
     expect(calls).toEqual(["semantic:true"]);
+  });
+
+  it("the language dropdown offers every language and moves the screen", () => {
+    draw();
+    const select = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="界面语言"]',
+    );
+    expect(select).not.toBeNull();
+    expect([...select!.options].map((o) => o.value)).toEqual([
+      "zh",
+      "zh_tw",
+      "ja",
+      "en",
+      "ko",
+    ]);
+    expect(select!.value).toBe("zh");
+    select!.value = "ko";
+    select!.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(select!.value).toBe("ko");
+    expect(tr("filter.language")).toBe("인터페이스 언어");
   });
 
   it("hides the rebellion switch until the query unlock is remembered", () => {

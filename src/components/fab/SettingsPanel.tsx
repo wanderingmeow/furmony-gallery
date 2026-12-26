@@ -21,7 +21,7 @@ import {
 import { searchConfigured, semanticOn } from "../../stores/semanticStore";
 import { priceModeLabel, type PriceMode } from "../../model/domain";
 import { SegmentedControl, type Segment } from "../ui/SegmentedControl";
-import { ChoiceGrid } from "../ui/ChoiceGrid";
+import { Select } from "../ui/Select";
 import { AntIcon } from "../ui/AntIcon";
 import { Switch } from "../ui/Switch";
 import { wishlist } from "../../stores/wishlistStore";
@@ -105,8 +105,8 @@ function SemanticBlock() {
 }
 
 /**
- * The language of the interface and of the words the API returns translated. Four names in four
- * scripts have no room side by side, so they take two rows of two.
+ * The language of the interface and of the words the API returns translated. The browser's own
+ * select gives the reader a dropdown on a desktop and the platform picker on a phone.
  */
 function LanguageBlock() {
   const items = LOCALES.map((code) => ({
@@ -119,14 +119,13 @@ function LanguageBlock() {
         {tr("filter.language")}
       </PanelHeader>
       <div class={`mt-1 mb-2 ${UNDER_TEXT}`}>
-        {/* The tick follows the pick, not the page: the user just chose this, and the translated
-            words arrive a moment later. */}
-        <ChoiceGrid
+        {/* The selected value follows the pick, not the page: the user just chose this, and the
+            translated words arrive a moment later. */}
+        <Select
           label={tr("filter.language")}
-          columns={2}
           value={requestedLocale}
           onChange={setLocale}
-          items={items}
+          options={items}
         />
       </div>
     </div>

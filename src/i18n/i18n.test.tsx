@@ -94,9 +94,17 @@ describe("a pick moves the screen on the tap", () => {
     expect(storedLocale()).toBe("ja");
     pick("zh");
   });
+
+  it("moves to 한국어 and tells the document", () => {
+    pick("ko");
+    expect(apiLanguage()).toBe("ko");
+    expect(locale()).toBe("ko");
+    expect(document.documentElement.lang).toBe("ko");
+    expect(tr("filter.language")).toBe("인터페이스 언어");
+  });
 });
 
-describe("the four dictionaries", () => {
+describe("the five dictionaries", () => {
   it("answer the same keys as 简体中文", () => {
     const source = keysOf("zh");
     expect(source.length).toBeGreaterThan(100);
@@ -150,6 +158,8 @@ describe("the four dictionaries", () => {
     expect(tr("stats.monthLabel", 2024, 3)).toBe("24年3月");
     pick("en");
     expect(tr("stats.monthLabel", 2024, 3)).toBe("Mar 2024");
+    pick("ko");
+    expect(tr("stats.monthLabel", 2024, 3)).toBe("24년 3월");
   });
 
   it("writes a sum of money the way its own readers write one", () => {
@@ -162,6 +172,8 @@ describe("the four dictionaries", () => {
     pick("en");
     expect(tr("money.amount", 40500)).toBe("¥40,500");
     expect(tr("money.amount", 999)).toBe("¥999");
+    pick("ko");
+    expect(tr("money.amount", 40500)).toBe("40500위안");
   });
 
   it("writes a discount the way its own readers count it", () => {
@@ -172,6 +184,8 @@ describe("the four dictionaries", () => {
     expect(tr("info.discount", 8.5)).toBe("15%引き");
     pick("en");
     expect(tr("info.discount", 8.5)).toBe("15% off");
+    pick("ko");
+    expect(tr("info.discount", 8.5)).toBe("15% 할인");
   });
 });
 
@@ -211,11 +225,13 @@ describe("the language of a first visit", () => {
     expect(resolveApiLanguage(null, "en-GB")).toBe("us");
     expect(resolveApiLanguage(null, "ja-JP")).toBe("pa");
     expect(resolveApiLanguage(null, "zh-HK")).toBe("zh_tw");
+    expect(resolveApiLanguage(null, "ko-KR")).toBe("ko");
+    expect(resolveApiLanguage("ko", "zh-CN")).toBe("ko");
     // A choice that is not one of ours, and a browser that speaks none of them.
-    expect(resolveApiLanguage("klingon", "ko-KR")).toBe("zh");
+    expect(resolveApiLanguage("klingon", "fr-FR")).toBe("zh");
   });
 
-  it("keeps the four codes apart", () => {
+  it("keeps the codes apart", () => {
     for (const locale of LOCALES) expect(API_LANGUAGE[locale]).toBeTruthy();
     expect(new Set(LOCALES.map((l) => API_LANGUAGE[l])).size).toBe(
       LOCALES.length,

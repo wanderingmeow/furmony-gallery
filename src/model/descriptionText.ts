@@ -56,6 +56,8 @@ export function needsTranslation(
     return han >= MIN_LETTERS && !hasTraditionalForm(text);
   // 日本語: leave what reads as Japanese, and translate the rest.
   if (locale === "ja") return !readsAsJapanese(kana, han);
+  // 한국어: translate while the Korean letters do not outnumber the rest.
+  if (locale === "ko") return han + kana + latin >= hangul;
   // English: translate while the Latin letters do not outnumber the Japanese, Chinese and Korean ones.
   return han + kana + hangul >= latin;
 }
