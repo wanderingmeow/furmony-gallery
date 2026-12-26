@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./official";
 @import "./theme.css";
 /* Component sheets the entry graph reaches. The document carries boot.css and nothing else, so a
    component the entry reaches arrives on this sheet; one only a lazy chunk reaches imports its own. */
@@ -608,9 +609,9 @@ body[data-scroll-locked] {
   opacity: 0;
 }
 
-/* An open box is the user working inside the list. The charts sit beside the field and the … circle
+/* An open box is the user working inside the list. HOME sits beside the field and the … circle
    sits behind it, so both shrink into the edge they stand in and dissolve. */
-[data-chrome="stats"],
+[data-chrome="home"],
 [data-chrome="more"] {
   transition:
     transform 300ms var(--ease-chrome),
@@ -618,7 +619,7 @@ body[data-scroll-locked] {
     visibility 300ms;
 }
 
-[data-chrome="band"][data-open="true"] [data-chrome="stats"] {
+[data-chrome="band"][data-open="true"] [data-chrome="home"] {
   transform: scale(0.75);
   opacity: 0;
   visibility: hidden;
@@ -644,7 +645,7 @@ body[data-scroll-locked] {
 @media (prefers-reduced-motion: reduce) {
   [data-chrome="pill"] > .seg-row,
   [data-chrome="pill"]::before,
-  [data-chrome="stats"],
+  [data-chrome="home"],
   [data-chrome="more"] {
     transition: none;
   }

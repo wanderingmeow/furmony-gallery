@@ -97,7 +97,7 @@ function inlineBootSheet(): Plugin {
         const file = emittedCss(ctx.bundle ?? {}, "boot");
         const sheet = String(
           (ctx.bundle![file] as { source?: string }).source ?? "",
-        );
+        ).replace(/\/\*[\s\S]*?\*\//g, "");
         inlined = file;
         // Under the title, ahead of every link, so the first bytes carry the first paint. The
         // replacement is a function, because a stylesheet may contain "$&" and friends.
@@ -283,7 +283,9 @@ const precached = (file: string): boolean =>
   file !== "sw.js" &&
   file !== "precache.json" &&
   !/-512\.png$/.test(file) &&
-  file !== "apple-touch-icon.png";
+  file !== "apple-touch-icon.png" &&
+  !file.startsWith("assets/official/") &&
+  !/^assets\/official-/.test(file);
 
 /** Every file under a directory, with the separators a URL uses. */
 const beneath = (dir: string, at = ""): string[] =>
@@ -453,6 +455,15 @@ export function buildConfig(mode: string): UserConfig {
           // The registered name is fixed, so the worker keeps it; everything else keeps its hash.
           entryFileNames: (chunk) =>
             chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js",
+          // Official chunks carry their own prefix so the gallery can leave them out of precache.
+          chunkFileNames(chunk) {
+            const official = chunk.moduleIds.some((id) =>
+              id.replace(/\\/g, "/").includes("/src/official/"),
+            );
+            return official
+              ? "assets/official-[name]-[hash].js"
+              : "assets/[name]-[hash].js";
+          },
         },
       },
     },

@@ -9,30 +9,14 @@ import { mapStarfireListing } from "./starfire";
 import { STARFIRE_SHOP_LIST_URL } from "./starfireApi";
 import { API_PAGE_SIZE } from "./apiConfig";
 import { SOURCE_FURMONY, SOURCE_STARFIRE } from "../model/listingSources";
+import { MIRROR_HOSTS, mirrorBase, staticCandidates } from "./staticMirrors";
 
 const OFFICIAL = "https://apo.furmony.com/adopt/HarmonyAdopt/entrustAdopt/list";
 const OFFICIAL_SERIES =
   "https://apo.furmony.com/adopt/HarmonyAdopt/productSeries/list";
-const REPO = "wanderingmeow/furmony-gallery";
-const BRANCH = "static";
 
 // The official API sends only 10 rows unless the request states its size.
 export const LIST_PAGE_SIZE = API_PAGE_SIZE;
-
-const MIRROR_HOSTS = [
-  "testingcf.jsdelivr.net",
-  "gcore.jsdelivr.net",
-  "fastly.jsdelivr.net",
-  "raw.githubusercontent.com",
-] as const;
-
-const mirrorBase = (host: string): string =>
-  host === "raw.githubusercontent.com"
-    ? `https://${host}/${REPO}/${BRANCH}/`
-    : `https://${host}/gh/${REPO}@${BRANCH}/`;
-
-const mirrorFile = (host: string, path: string): string =>
-  `${mirrorBase(host)}${path}`;
 
 export type ProviderEndpointGroup = {
   readonly urls: readonly string[];
@@ -73,13 +57,11 @@ export const LISTING_PROVIDERS = {
     source: SOURCE_FURMONY,
     endpointGroups: [
       {
-        urls: MIRROR_HOSTS.map((host) => mirrorFile(host, "listings.json")),
+        urls: staticCandidates("listings.json"),
         mock: "listings_sample",
       },
       {
-        urls: MIRROR_HOSTS.map((host) =>
-          mirrorFile(host, "extra-listings.json"),
-        ),
+        urls: staticCandidates("extra-listings.json"),
         mock: "extra_listings_sample",
       },
     ],
@@ -182,7 +164,7 @@ export function coverCandidates(
   provider: ListingProvider = LISTING_PROVIDER,
 ): readonly string[] {
   if (provider !== "fallback" || !isRelativeCover(raw)) return [raw];
-  return MIRROR_HOSTS.map((host) => mirrorFile(host, raw));
+  return staticCandidates(raw);
 }
 
 /** The relative cover path carried by one of the fallback mirrors, or undefined. */

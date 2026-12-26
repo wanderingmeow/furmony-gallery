@@ -70,10 +70,10 @@ export const en: Dict = {
       "Search by meaning and by picture runs on an embedding model. The words and pictures you search with go to the server, and the server keeps no data.",
     socialOnly: "Owner account only",
     socialNote: (n: number) =>
-      `Only ${countOf(n, "listing")} ${n === 1 ? "has" : "have"} an owner account so far; more are added by hand.`,
+      `Only ${countOf(n, "listing")} ${n === 1 ? "has" : "have"} an owner account so far.`,
     debutOnly: "Debut photos only",
     debutNote: (n: number) =>
-      `Only ${countOf(n, "listing")} ${n === 1 ? "has" : "have"} debut photos so far; more are added by hand.`,
+      `Only ${countOf(n, "listing")} ${n === 1 ? "has" : "have"} debut photos so far.`,
     starfireDebutNote: (n: number) =>
       `${countOf(n, "listing")} in Starfire Workshop ${n === 1 ? "has" : "have"} debut photos.`,
     debutMissing:
@@ -122,6 +122,7 @@ export const en: Dict = {
     adopted: "Adopted",
     notFound: "No such listing",
     goOfficial: "Official site",
+    wantAdopt: "I want to adopt",
     /** The clip of the suit's debut, which the studio posts on its own account. */
     playDebut: "Play the debut clip",
     selectDebut: "Select the debut clip",
@@ -139,6 +140,7 @@ export const en: Dict = {
   },
 
   chrome: {
+    home: "Home",
     toTop: "Back to top",
     stats: "Statistics",
   },
@@ -267,9 +269,9 @@ export const en: Dict = {
 
   band: {
     copyright:
-      "All artwork and text come from Furmony (furmony.com), and copyright stays with the original creators. This page is for browsing only and is not used commercially.",
+      "All artwork and text come from Furmony (furmony.com), and copyright stays with the original creators. This page is for browsing only.",
     copyrightStarfire:
-      "All artwork and text come from StarFire Workshop (fur-starfire.com), and copyright stays with the original creators. This page is for browsing only and is not used commercially.",
+      "All artwork and text come from StarFire Workshop (fur-starfire.com), and copyright stays with the original creators. This page is for browsing only.",
     codeBefore: "The code is open source under the",
     license: "MIT License",
     codeAfter: "",

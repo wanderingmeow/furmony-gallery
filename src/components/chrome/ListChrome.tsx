@@ -1,5 +1,5 @@
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
-import { BarChartOutlined, SearchOutlined } from "@ant-design/icons-svg";
+import { HomeOutlined, SearchOutlined } from "@ant-design/icons-svg";
 import { useMatch, useNavigate } from "@solidjs/router";
 import { tr } from "../../i18n";
 import { searchText } from "../../stores/filterStore";
@@ -23,7 +23,7 @@ import {
   CHROME_ROW_OUT,
   CHROME_ROW_PICTURE,
   CHROME_ROW_TEXT,
-  CHROME_STATS,
+  CHROME_HOME,
   CHROME_TAB_BAR,
   CHROME_TEXT_IN,
   CHROME_TEXT_OUT,
@@ -33,8 +33,7 @@ import {
 import { TabPill } from "./TabPill";
 import { CornerActions } from "../fab/CornerActions";
 import { FabCircle } from "../fab/FabCircle";
-import { detailPattern, statsPath } from "../../router";
-import { statsTitle } from "../../model/titles";
+import { detailPattern, officialHomePath, statsPath } from "../../router";
 import { SearchBar, type SearchBarApi } from "./SearchBar";
 import { PictureMode } from "./PictureSearch";
 import { watchViewport } from "../ui/viewport";
@@ -173,19 +172,21 @@ export function ListChrome() {
       >
         <div class={CHROME_BAR_BOX}>
           <div class={CHROME_LINE}>
-            {/* The charts are the way out of the list, and an open box is the user working inside
-                it, so this circle gives its place to the field it sits beside. */}
-            <div class={CHROME_STATS} data-chrome="stats">
+            {/* HOME is the way back to the official site, and an open box is the user working inside
+                the list, so this circle gives its place to the field it sits beside. */}
+            <div class={CHROME_HOME} data-chrome="home">
               <FabCircle
-                onClick={() => navigate(statsPath(), { scroll: false })}
-                title={statsTitle()}
+                onClick={() => navigate(officialHomePath(), { scroll: false })}
+                title={tr("chrome.home")}
               >
-                <AntIcon icon={BarChartOutlined} size={22} />
+                <AntIcon icon={HomeOutlined} size={22} />
               </FabCircle>
             </div>
 
             <div class={CHROME_CORNER} data-chrome="corner">
-              <CornerActions />
+              <CornerActions
+                onStats={() => navigate(statsPath(), { scroll: false })}
+              />
             </div>
           </div>
 

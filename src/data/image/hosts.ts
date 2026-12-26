@@ -80,8 +80,8 @@ const twimgSized = (url: string): boolean =>
   isTwimg(url) && url.includes("name=");
 
 const TWIMG_STEPS: Record<Stepped, string> = {
-  card: "thumb",
-  detail: "medium",
+  card: "medium",
+  detail: "large",
   badge: "thumb",
 };
 

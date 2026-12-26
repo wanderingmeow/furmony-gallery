@@ -35,9 +35,20 @@ export function SkelImg(
     /** What one detail sheet concluded about X. A picture from X reports what happens to it, and
      *  the sheet's conclusion then covers every picture the sheet holds. */
     gallery?: XGallery;
+    loading?: "eager" | "lazy";
+    onBroken?: (url: string) => void;
+    hideBrokenMark?: boolean;
   },
 ) {
-  const [own, rest] = splitProps(props, ["url", "box", "imgClass", "gallery"]);
+  const [own, rest] = splitProps(props, [
+    "url",
+    "box",
+    "imgClass",
+    "gallery",
+    "loading",
+    "onBroken",
+    "hideBrokenMark",
+  ]);
   const [filled, setFilled] = createSignal(false);
   const [broken, setBroken] = createSignal(false);
   let img!: HTMLImageElement;
@@ -67,41 +78,51 @@ export function SkelImg(
   // words win over one picture's own failure, because they name the host.
   const stopped = () => own.gallery?.blocked(own.url);
   const marked = () => broken() || stopped() !== undefined;
+  const settled = () => filled() || marked();
+  const showMark = () => marked() && !own.hideBrokenMark;
+  const loadingMode = () => own.loading ?? "eager";
+  const boxClass = () =>
+    `relative clip-no-scroll ${own.box ?? ""} ${
+      settled() ? "bg-surface-2" : SK_FILL
+    }`;
+  const imageClass = () =>
+    `w-full h-full object-cover ${own.imgClass ?? ""} ${
+      marked() ? "invisible" : ""
+    }`;
+
+  const handleLoad = () => {
+    setFilled(true);
+    own.gallery?.arrived(own.url);
+  };
+
+  const handleError = (event: Event) => {
+    const before = img.src;
+    onImageError(event);
+    // onImageError swaps in a newer signed address when there is one. With none left to try
+    // the failure is final: the box stops pulsing and the sheet hears it.
+    if (img.src !== before) return;
+    setFilled(true);
+    setBroken(true);
+    own.gallery?.refused(own.url);
+    own.onBroken?.(own.url);
+  };
 
   return (
-    <div
-      {...rest}
-      class={`relative clip-no-scroll ${own.box ?? ""} ${
-        filled() || marked() ? "bg-surface-2" : SK_FILL
-      }`}
-    >
+    <div {...rest} class={boxClass()}>
       <RemoteImg
         ref={(el) => (img = el)}
         src={own.url}
-        loading="eager"
+        loading={loadingMode()}
         decoding="async"
         // A browser paints its own torn-picture glyph in the corner of an image that failed, so a
         // failed picture leaves the drawing entirely and the mark sits alone.
-        class={`w-full h-full object-cover ${own.imgClass ?? ""} ${marked() ? "invisible" : ""}`}
-        onLoad={() => {
-          setFilled(true);
-          own.gallery?.arrived(own.url);
-        }}
-        onError={(e) => {
-          const before = img.src;
-          onImageError(e);
-          // onImageError swaps in a newer signed address when there is one. With none left to try
-          // the failure is final: the box stops pulsing and the sheet hears it.
-          if (img.src === before) {
-            setFilled(true);
-            setBroken(true);
-            own.gallery?.refused(own.url);
-          }
-        }}
+        class={imageClass()}
+        onLoad={handleLoad}
+        onError={handleError}
       />
       {/* The mark lies over the box, where the pixels would be: one in the flow would sit below a
           picture that still holds the box. */}
-      <Show when={marked()}>
+      <Show when={showMark()}>
         <span class="absolute inset-0">
           <BrokenMark why={stopped()} />
         </span>

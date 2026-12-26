@@ -31,7 +31,7 @@ vi.mock("./notificationStore", () => ({
   notifyListingChanges: (a: unknown, b: unknown) => notifyListingChanges(a, b),
 }));
 
-const { loadData, listings, loadError, dataReady } =
+const { loadData, listingById, listings, loadError, dataReady } =
   await import("./listingsStore");
 
 const row = (
@@ -73,6 +73,9 @@ describe("loadData", () => {
     });
     await loadData();
     expect(listings().map((l) => l.adoptId)).toEqual([2]);
+    expect(listingById(1)).toBe(selfRow);
+    expect(listingById(2)).toBe(listedRow);
+    expect(listingById(99)).toBeUndefined();
   });
 
   // The API translates painter names, so the words 「自设委托」 only arrive in Chinese. The id
@@ -99,6 +102,7 @@ describe("loadData", () => {
     mergeListings.mockResolvedValue({ updated: [], changed: false });
     await loadData();
     expect(listings().map((l) => l.adoptId)).toEqual([2]);
+    expect(listingById(1)).toBe(selfRow);
   });
 
   // A wrong-language cache never paints and identical rows read as no change; the cold screen

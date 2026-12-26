@@ -95,71 +95,148 @@ function spaceAfterPunctuation(text: string): string {
 const PATIENCE_MS = 8000;
 
 /**
- * Translate one block of text, and return the paragraphs in the order they arrived. A failed
- * request rejects, and the caller decides what the reader sees in the meantime. Pass `signal` to
- * call a request off while it is on its way.
+ * Translate several blocks of text in one request. The endpoint takes a flat list of paragraphs,
+ * so each text keeps its own paragraph shape and the answers are split back into their texts.
+ * A failed request rejects, and the caller decides what the reader sees in the meantime. Pass
+ * `signal` to call a request off while it is on its way.
  */
+export async function translateTexts(
+  texts: readonly string[],
+  target: string,
+  signal?: AbortSignal,
+  splitLines = true,
+): Promise<string[]> {
+  const out: (string | undefined)[] = new Array(texts.length);
+  interface Entry {
+    key: string;
+    paragraphs: string[];
+    start: number;
+    indices: number[];
+  }
+  const entries = new Map<string, Entry>();
+  const sections: string[] = [];
+  const escape = (text: string) => text.replace(/[&<>]/g, (ch) => ESCAPE[ch]);
+
+  for (let index = 0; index < texts.length; index += 1) {
+    const text = texts[index];
+    const key = `${target}\u0000${text}`;
+    const hit = done.get(key);
+    if (hit !== undefined) {
+      out[index] = remember(key, hit);
+      continue;
+    }
+    const existing = entries.get(key);
+    if (existing) {
+      existing.indices.push(index);
+      continue;
+    }
+    if (splitLines) {
+      const paragraphs = text.split("\n");
+      const nonEmpty = paragraphs.filter((line) => line !== "");
+      if (nonEmpty.length === 0) {
+        out[index] = remember(key, text);
+        continue;
+      }
+      const start = sections.length;
+      for (const line of nonEmpty) sections.push(escape(line));
+      entries.set(key, {
+        key,
+        paragraphs,
+        start,
+        indices: [index],
+      });
+    } else {
+      if (!text || text.trim().length === 0) {
+        out[index] = remember(key, text);
+        continue;
+      }
+      const start = sections.length;
+      sections.push(escape(text));
+      entries.set(key, {
+        key,
+        paragraphs: [text],
+        start,
+        indices: [index],
+      });
+    }
+  }
+
+  if (sections.length > 0) {
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), PATIENCE_MS);
+    if (signal?.aborted) giveUp.abort();
+    else
+      signal?.addEventListener("abort", () => giveUp.abort(), { once: true });
+    let res: Response;
+    let parsed: unknown;
+    try {
+      res = await fetch(URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json+protobuf",
+          "X-Goog-API-Key": KEY,
+        },
+        signal: giveUp.signal,
+        body: JSON.stringify([
+          [sections, "auto", target],
+          // The endpoint needs this tail, and rejects the whole body without it.
+          "te",
+          null,
+          1,
+        ]),
+      });
+      if (!res.ok) throw new Error(`translate ${res.status}`);
+      parsed = await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+    const lines = Array.isArray(parsed) ? (parsed as unknown[])[0] : undefined;
+    if (!Array.isArray(lines) || lines.length !== sections.length) {
+      throw new Error("translate: the answer is missing a paragraph");
+    }
+    let at = 0;
+    for (const entry of entries.values()) {
+      let translated: string;
+      if (splitLines) {
+        const restored = entry.paragraphs.map((line) =>
+          line === "" ? "" : (lines[at++] as string),
+        );
+        translated = restored
+          .map((line) =>
+            spaceAfterPunctuation(
+              line.replace(ENTITIES, (entity) => UNESCAPE[entity] ?? entity),
+            ),
+          )
+          .join("\n");
+      } else {
+        const line = lines[at++] as string;
+        translated = spaceAfterPunctuation(
+          line.replace(ENTITIES, (entity) => UNESCAPE[entity] ?? entity),
+        );
+      }
+      const remembered = remember(entry.key, translated);
+      for (const index of entry.indices) out[index] = remembered;
+    }
+  }
+
+  return out.map((value, index) => value ?? texts[index]);
+}
+
+/** Translate JSON fields as whole strings, one section per field. */
+export async function translateFields(
+  fields: readonly string[],
+  target: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  return translateTexts(fields, target, signal, false);
+}
+
+/** Translate one block of text, using the same batch endpoint as `translateTexts`. */
 export async function translateProse(
   text: string,
   target: string,
   signal?: AbortSignal,
 ): Promise<string> {
-  const key = `${target}\u0000${text}`;
-  const hit = done.get(key);
-  if (hit !== undefined) return remember(key, hit);
-
-  const paragraphs = text.split("\n");
-  // The endpoint rejects an empty string element; a blank line is restored after the answer
-  // instead of being sent out.
-  const nonEmpty = paragraphs.filter((line) => line !== "");
-  if (nonEmpty.length === 0) return remember(key, text);
-  const giveUp = new AbortController();
-  const timer = setTimeout(() => giveUp.abort(), PATIENCE_MS);
-  if (signal?.aborted) giveUp.abort();
-  else signal?.addEventListener("abort", () => giveUp.abort(), { once: true });
-  let res: Response;
-  let parsed: unknown;
-  try {
-    res = await fetch(URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json+protobuf",
-        "X-Goog-API-Key": KEY,
-      },
-      signal: giveUp.signal,
-      body: JSON.stringify([
-        [
-          nonEmpty.map((line) => line.replace(/[&<>]/g, (ch) => ESCAPE[ch])),
-          "auto",
-          target,
-        ],
-        // The endpoint needs this tail, and rejects the whole body without it.
-        "te",
-        null,
-        1,
-      ]),
-    });
-    if (!res.ok) throw new Error(`translate ${res.status}`);
-    parsed = await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-  const lines = Array.isArray(parsed) ? (parsed as unknown[])[0] : undefined;
-  if (!Array.isArray(lines) || lines.length !== nonEmpty.length) {
-    throw new Error("translate: the answer is missing a paragraph");
-  }
-  let at = 0;
-  const restored = paragraphs.map((line) =>
-    line === "" ? "" : (lines[at++] as string),
-  );
-  return remember(
-    key,
-    restored
-      .map((line) =>
-        spaceAfterPunctuation(
-          line.replace(ENTITIES, (entity) => UNESCAPE[entity] ?? entity),
-        ),
-      )
-      .join("\n"),
-  );
+  const out = await translateTexts([text], target, signal);
+  return out[0];
 }

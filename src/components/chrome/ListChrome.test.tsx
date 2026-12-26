@@ -6,7 +6,7 @@ import { ListChrome } from "./ListChrome";
 import { searchText, setSearchText } from "../../stores/filterStore";
 import { setSemanticSearch } from "../../stores/displayStore";
 
-// the band's charts circle calls useNavigate; whether the sheet is up is which route is read
+// the band's HOME circle calls useNavigate; whether the sheet is up is which route is read
 const route = vi.hoisted(() => ({ sheet: false }));
 const sent = vi.hoisted(() => ({
   answer: null as Promise<unknown> | null,
@@ -192,22 +192,21 @@ describe("the press on the circle that opens the box", () => {
   });
 });
 
-describe("the charts beside the search circle", () => {
-  const stats = () =>
-    host.querySelector('[data-chrome="stats"]') as HTMLElement;
+describe("HOME beside the search circle", () => {
+  const home = () => host.querySelector('[data-chrome="home"]') as HTMLElement;
   const corner = () =>
     host.querySelector('[data-chrome="corner"]') as HTMLElement;
 
   it("stands at the band's left end, the corner at its right", () => {
     mountEmpty();
-    expect(stats().className).toContain("col-start-1");
+    expect(home().className).toContain("col-start-1");
     expect(corner().className).toContain("col-start-2");
   });
 
-  it("carries the way out to the charts", () => {
+  it("carries the way out to the official site", () => {
     mountEmpty();
     expect(
-      stats().querySelector(`button[aria-label="${tr("chrome.stats")}"]`),
+      home().querySelector(`button[aria-label="${tr("chrome.home")}"]`),
     ).toBeTruthy();
   });
 });

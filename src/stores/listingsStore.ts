@@ -23,6 +23,30 @@ import { rebellionMode } from "./displayStore";
 
 export const [listings, setListings] = createSignal<AdoptListing[]>([]);
 
+/**
+ * Self-commission rows are hidden from `listings`, but their detail pages still need them.
+ * Only these rows are kept in a map by id, so the main list stays filtered without keeping
+ * another full copy of the shelf.
+ */
+const [selfCommissionRows, setSelfCommissionRows] = createSignal<
+  Map<number, AdoptListing>
+>(new Map());
+
+const selfCommissionMap = (rows: AdoptListing[]): Map<number, AdoptListing> => {
+  const map = new Map<number, AdoptListing>();
+  for (const row of rows) {
+    if (isSelfCommission(row)) map.set(row.adoptId, row);
+  }
+  return map;
+};
+
+/** One listing by id: the page rows first, then the self-commission rows kept out of them. */
+export function listingById(id: number): AdoptListing | undefined {
+  return (
+    listings().find((l) => l.adoptId === id) ?? selfCommissionRows().get(id)
+  );
+}
+
 /** A load that did not finish: the two lines the dialog opens with. */
 export interface LoadError {
   title: string;
@@ -98,6 +122,7 @@ function showCache(
 ): void {
   if (!cacheMatches(cache, apiLang, source, requireLang)) return;
   setListings(pageRows(cache.rows));
+  setSelfCommissionRows(selfCommissionMap(cache.rows));
   setDataReady(true);
 }
 
@@ -125,6 +150,7 @@ async function showFailure(
     fallback.rows.length > 0
   ) {
     setListings(pageRows(fallback.rows));
+    setSelfCommissionRows(selfCommissionMap(fallback.rows));
     setDataReady(true);
   } else {
     setLoadError(listFailed());
@@ -169,6 +195,7 @@ async function applyAnswer(
     if (changed || coldScreen) {
       rememberWords(answer.rows, requestedLocale());
       setListings(pageRows(updated));
+      setSelfCommissionRows(selfCommissionMap(updated));
       // The notification diff. On a first visit oldRows is empty, so nothing is announced, and
       // that doubles as the "have we visited before" check: no extra flag is needed.
       notifyListingChanges(pageRows(oldRows), pageRows(updated));
@@ -194,6 +221,7 @@ export async function loadData(): Promise<void> {
   if (sourceChanged) {
     screenSource = source;
     setListings([]);
+    setSelfCommissionRows(new Map());
     setDataReady(false);
   }
 

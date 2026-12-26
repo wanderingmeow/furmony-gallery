@@ -194,3 +194,40 @@ describe("translateProse", () => {
     await expect(mod.translateProse("第一行\n第二行", "en")).rejects.toThrow();
   });
 });
+
+describe("translateTexts", () => {
+  it("sends several texts in one request and splits the answer back", async () => {
+    reply = (sections) => sections.map((line) => `[${line}]`);
+    const out = await mod.translateTexts(["第一行\n第二行", "第三行"], "en");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].sections).toEqual(["第一行", "第二行", "第三行"]);
+    expect(out).toEqual(["[第一行]\n[第二行]", "[第三行]"]);
+  });
+
+  it("sends only uncached texts from a batch", async () => {
+    reply = (sections) => sections;
+    await mod.translateTexts(["A", "B"], "en");
+    expect(sent).toHaveLength(1);
+    const out = await mod.translateTexts(["A", "C"], "en");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].sections).toEqual(["C"]);
+    expect(out).toEqual(["A", "C"]);
+  });
+
+  it("does not send a request for a batch with no new text", async () => {
+    reply = (sections) => sections;
+    await mod.translateTexts(["A", "B"], "en");
+    expect(sent).toHaveLength(1);
+    const out = await mod.translateTexts(["A", "B"], "en");
+    expect(sent).toHaveLength(1);
+    expect(out).toEqual(["A", "B"]);
+  });
+
+  it("sends each field as one whole string without splitting lines", async () => {
+    reply = (sections) => sections.map((section) => `[${section}]`);
+    const out = await mod.translateFields(["第一行\n第二行", "第三行"], "en");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].sections).toEqual(["第一行\n第二行", "第三行"]);
+    expect(out).toEqual(["[第一行\n第二行]", "[第三行]"]);
+  });
+});

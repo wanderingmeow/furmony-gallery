@@ -16,6 +16,10 @@ import { tr } from "../i18n";
  */
 export interface DetailEntry {
   fromDetail?: number;
+  /** The debut picture or clip cover the sheet should open on, as its original URL. */
+  debutUrl?: string;
+  /** The entry came from the official home (preview or introduction). */
+  fromOfficial?: boolean;
 }
 
 /** The ← label: the listing the reader came from, with its display id and name when known. */

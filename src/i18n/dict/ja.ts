@@ -67,11 +67,9 @@ export const ja: Dict = {
     enhanceNote:
       "意味と画像の検索は Embedding モデルで動きます。検索に使う文字と画像はサーバーに送られ、サーバーはデータを一切保持しません。",
     socialOnly: "オーナーのSNS付きだけ",
-    socialNote: (n: number) =>
-      `オーナーのSNSが分かるのは ${n} 件だけで、手作業で追加中です…`,
+    socialNote: (n: number) => `オーナーのSNSが分かるのは ${n} 件だけです。`,
     debutOnly: "登場写真のあるだけ",
-    debutNote: (n: number) =>
-      `登場写真があるのは ${n} 件だけで、手作業で追加中です…`,
+    debutNote: (n: number) => `登場写真があるのは ${n} 件だけです。`,
     starfireDebutNote: (n: number) =>
       `スターファイア工房では ${n} 件に登場写真があります。`,
     debutMissing:
@@ -119,6 +117,7 @@ export const ja: Dict = {
     adopted: "譲渡済み",
     notFound: "その子は見つかりません",
     goOfficial: "公式サイトへ",
+    wantAdopt: "お迎え希望",
     playDebut: "登場動画を再生",
     selectDebut: "登場動画を選択",
     openPicture: "この画像を開く",
@@ -133,6 +132,7 @@ export const ja: Dict = {
   },
 
   chrome: {
+    home: "ホーム",
     toTop: "トップへ",
     stats: "統計",
   },
@@ -263,9 +263,9 @@ export const ja: Dict = {
 
   band: {
     copyright:
-      "すべての画像と文章の素材は Furmony（furmony.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのもので、商業利用はしません。",
+      "すべての画像と文章の素材は Furmony（furmony.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのものです。",
     copyrightStarfire:
-      "すべての画像と文章の素材は星火工坊（fur-starfire.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのもので、商業利用はしません。",
+      "すべての画像と文章の素材は星火工坊（fur-starfire.com）由来で、著作権は原作者様に帰属します。このページは閲覧のためだけのものです。",
     codeBefore: "コードは",
     license: "MIT ライセンス",
     codeAfter: "で公開されています",

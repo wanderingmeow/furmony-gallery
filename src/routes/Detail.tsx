@@ -12,7 +12,7 @@ import {
 import { Portal } from "solid-js/web";
 import { useParams, useLocation } from "@solidjs/router";
 import { ArrowLeftOutlined, CloseOutlined } from "@ant-design/icons-svg";
-import { listings, isLoading, dataReady } from "../stores/listingsStore";
+import { listingById, isLoading, dataReady } from "../stores/listingsStore";
 import { debuts } from "../stores/debutsStore";
 import { detailImages, listingIdLabel } from "../model/domain";
 import type { AdoptListing } from "../model/types";
@@ -41,7 +41,7 @@ export function Detail(props: { onClose: () => void }) {
   // back only while the id is gone: an id that names no listing is a real miss, and the sheet has to
   // say so.
   const listing = heldLast<AdoptListing>(
-    () => listings().find((l) => l.adoptId === Number(params.id)),
+    () => listingById(Number(params.id)),
     () => !params.id,
   );
 
@@ -51,22 +51,30 @@ export function Detail(props: { onClose: () => void }) {
     setIndex(at);
   };
 
-  // Only a related tap sets this field. The grid, a link and the notification panel leave it
-  // empty, so there is no ← to draw. See model/detailTrail.
+  // A related tap sets `fromDetail`; the official gallery sets `debutUrl`;
+  // the official home preview/introduction sets `fromOfficial`.
+  // All entries have somewhere to go back to, so they draw the ←.
   const cameFrom = () => location.state?.fromDetail;
+  const fromGallery = () => location.state?.debutUrl !== undefined;
+  const fromOfficial = () => location.state?.fromOfficial === true;
+  const hasBack = () =>
+    cameFrom() !== undefined || fromGallery() || fromOfficial();
   const backLabel = () => {
+    if (fromGallery() || fromOfficial()) return tr("common.back");
     const from = cameFrom();
     if (from === undefined) return "";
-    const l = listings().find((x) => x.adoptId === from);
+    const l = listingById(from);
     return detailBackLabel(from, l);
   };
 
+  let appliedDebutUrlKey = "";
   createEffect(
     on(
       () => params.id,
       (id) => {
         // No id means the sheet is sliding out: keep the last listing on screen while it goes.
         if (!id) return;
+        appliedDebutUrlKey = "";
         setIndex(0); // how far the old listing was paged through says nothing about this one
         // Otherwise the zoom would still show the listing you came from.
         setZoomOpen(false);
@@ -129,6 +137,26 @@ export function Detail(props: { onClose: () => void }) {
   const slots = createMemo(() =>
     gallerySlots(shown(), thumbs(), square(), images().length),
   );
+
+  // A gallery card can open the detail on the debut photo it showed. Find the
+  // slot carrying that picture once the listing's own art and the debut album
+  // have both arrived.
+  createEffect(
+    on(
+      () => [params.id, location.state?.debutUrl, slots()] as const,
+      ([id, debutUrl, slotList]) => {
+        if (!id || !debutUrl) return;
+        const key = `${id}:${debutUrl}`;
+        if (appliedDebutUrlKey === key) return;
+        const targetUrl = sizedUrl(debutUrl, "detail") ?? debutUrl;
+        const target = slotList.findIndex((slot) => slot.url === targetUrl);
+        if (target >= 0) {
+          setIndex(target);
+          appliedDebutUrlKey = key;
+        }
+      },
+    ),
+  );
   const at = <T,>(list: T[]): T | undefined =>
     list[Math.min(index(), Math.max(0, list.length - 1))];
   const head = () => stableImageUrl(listing()?.adoptHeadPicture);
@@ -187,7 +215,7 @@ export function Detail(props: { onClose: () => void }) {
         <SheetFab label={tr("common.close")} onClick={props.onClose}>
           <AntIcon icon={CloseOutlined} size={22} />
         </SheetFab>
-        <Show when={cameFrom() !== undefined}>
+        <Show when={hasBack()}>
           <SheetFab label={backLabel()} onClick={goBack}>
             <AntIcon icon={ArrowLeftOutlined} size={20} />
           </SheetFab>
@@ -208,7 +236,7 @@ export function Detail(props: { onClose: () => void }) {
               <DetailPulse shape={shape()} />
             </div>
           ) : (
-            <div class="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 py-10 text-center">
+            <div class="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 py-16 text-center">
               <EmptyNote
                 icon={QuestionOutlined}
                 title={tr("detail.notFound")}

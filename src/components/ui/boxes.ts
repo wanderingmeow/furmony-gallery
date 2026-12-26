@@ -46,10 +46,10 @@ export const CHROME_PILL = "relative";
 export const CHROME_CORNER = `col-start-2 justify-self-end flex flex-row-reverse items-center gap-2
   pointer-events-auto`;
 
-/** The charts stand beside the search circle, so they stand in by the circle's own width plus the
- *  gap the corner pays. An open box is the user working inside the list, so index.css shrinks this
- *  circle away while one is open. */
-export const CHROME_STATS = `col-start-1 justify-self-start flex items-center
+/** HOME stands beside the search circle, so it stands in by the circle's own width plus the gap the
+ *  corner pays. An open box is the user working inside the list, so index.css shrinks this circle
+ *  away while one is open. */
+export const CHROME_HOME = `col-start-1 justify-self-start flex items-center
   pl-[calc(var(--fab-size)+0.5rem)] pointer-events-auto`;
 
 /** `top` centres the box on the bar. A box taller than the bar cannot centre without rising above it,

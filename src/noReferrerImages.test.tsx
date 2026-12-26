@@ -21,8 +21,9 @@ const DRAWN_IN = "./components/ui/RemoteImg.tsx";
 const DOWNLOADED_IN = "./data/image/load.ts";
 
 // A test's own regex is a piece of markup as far as a scan is concerned, so tests are not read.
+// The official sub-app draws local assets, not remote pictures, so its markup is outside this rule.
 const files = Object.entries(sources).filter(
-  ([file]) => !file.includes(".test."),
+  ([file]) => !file.includes(".test.") && !file.startsWith("./official/"),
 );
 
 const written = files.flatMap(([file, text]) =>

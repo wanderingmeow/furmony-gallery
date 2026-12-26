@@ -51,10 +51,10 @@ export const ko: Dict = {
       "의미와 이미지 검색은 임베딩 모델로 동작합니다. 검색에 쓰는 문장과 이미지는 서버로 전송되며, 서버는 데이터를 전혀 보관하지 않습니다.",
     socialOnly: "오너 계정이 있는 캐릭터만",
     socialNote: (n: number) =>
-      `오너 계정을 찾을 수 있는 캐릭터는 ${n}개뿐이며, 수동으로 추가 중입니다…`,
+      `오너 계정을 찾을 수 있는 캐릭터는 ${n}개뿐입니다.`,
     debutOnly: "데뷔 사진이 있는 캐릭터만",
     debutNote: (n: number) =>
-      `데뷔 사진을 찾을 수 있는 캐릭터는 ${n}개뿐이며, 수동으로 추가 중입니다…`,
+      `데뷔 사진을 찾을 수 있는 캐릭터는 ${n}개뿐입니다.`,
     starfireDebutNote: (n: number) =>
       `스타파이어 공방에는 데뷔 사진이 있는 캐릭터가 ${n}개 있습니다.`,
     debutMissing:
@@ -99,6 +99,7 @@ export const ko: Dict = {
     adopted: "분양 완료",
     notFound: "캐릭터를 찾을 수 없습니다",
     goOfficial: "공식 사이트로 이동",
+    wantAdopt: "입양 희망",
     playDebut: "데뷔 영상 재생",
     selectDebut: "데뷔 영상 선택",
     openPicture: "이 이미지 열기",
@@ -113,6 +114,7 @@ export const ko: Dict = {
   },
 
   chrome: {
+    home: "홈",
     toTop: "맨 위로",
     stats: "통계",
   },
@@ -238,9 +240,9 @@ export const ko: Dict = {
 
   band: {
     copyright:
-      "모든 이미지와 텍스트 자료는 Furmony(furmony.com)에서 비롯되었으며, 저작권은 원작자에게 있습니다. 이 페이지는 열람용으로만 사용되며 상업적으로 이용되지 않습니다.",
+      "모든 이미지와 텍스트 자료는 Furmony(furmony.com)에서 비롯되었으며, 저작권은 원작자에게 있습니다. 이 페이지는 열람용으로만 사용됩니다.",
     copyrightStarfire:
-      "모든 이미지와 텍스트 자료는 스타파이어 공방(fur-starfire.com)에서 비롯되었으며, 저작권은 원작자에게 있습니다. 이 페이지는 열람용으로만 사용되며 상업적으로 이용되지 않습니다.",
+      "모든 이미지와 텍스트 자료는 스타파이어 공방(fur-starfire.com)에서 비롯되었으며, 저작권은 원작자에게 있습니다. 이 페이지는 열람용으로만 사용됩니다.",
     codeBefore: "코드는",
     license: "MIT 라이선스",
     codeAfter: "로 오픈소스입니다",

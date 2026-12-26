@@ -253,9 +253,7 @@ describe("FilterPanel", () => {
 
   it("names how many listings have an account", () => {
     draw();
-    expect(host.textContent).toContain(
-      "查得到主人账号的只有 87 只，正在手动补充中…",
-    );
+    expect(host.textContent).toContain("查得到主人账号的只有 87 只。");
   });
 
   it("flips the 出场照 filter through the store", () => {
@@ -269,9 +267,7 @@ describe("FilterPanel", () => {
 
   it("names how many listings have a debut album", () => {
     draw();
-    expect(host.textContent).toContain(
-      "查得到出场照的只有 21 只，正在手动补充中…",
-    );
+    expect(host.textContent).toContain("查得到出场照的只有 21 只。");
   });
 
   it("shows the 出场照 switch in rebellion mode with the Starfire note", () => {

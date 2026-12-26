@@ -3,6 +3,7 @@
 // them takes the funnel's 重置: the picks here are worth keeping as they are.
 import { For, Show } from "solid-js";
 import {
+  BarChartOutlined,
   BellOutlined,
   BulbOutlined,
   DollarOutlined,
@@ -34,6 +35,7 @@ import {
   setLocale,
 } from "../../i18n/locale";
 import { PANEL_BLOCK, PanelHeader, UNDER_NOTE, UNDER_TEXT } from "./panelParts";
+import { useFabMenuClose } from "./FabMenu";
 import { PUSH_CATEGORIES } from "../../data/pushApi";
 import {
   installHelpUrl,
@@ -256,7 +258,26 @@ function RebellionBlock() {
   );
 }
 
-export function SettingsPanel() {
+function StatsBlock(props: { onStats?: () => void }) {
+  const closeMenu = useFabMenuClose();
+  return (
+    <div class={PANEL_BLOCK}>
+      <button
+        type="button"
+        class="w-full min-h-9 px-1.5 rounded-md border border-border bg-surface-2 dark:bg-surface text-ink flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer transition hover:bg-surface dark:hover:bg-surface-2"
+        onClick={() => {
+          closeMenu?.();
+          props.onStats?.();
+        }}
+      >
+        <AntIcon icon={BarChartOutlined} />
+        <span>{tr("chrome.stats")}</span>
+      </button>
+    </div>
+  );
+}
+
+export function SettingsPanel(props: { onStats?: () => void } = {}) {
   return (
     <div class="no-pick min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
       <PriceModeBlock />
@@ -276,6 +297,7 @@ export function SettingsPanel() {
         <RebellionBlock />
       </Show>
       <PromptRow />
+      <StatsBlock onStats={props.onStats} />
     </div>
   );
 }

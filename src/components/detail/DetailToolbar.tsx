@@ -1,3 +1,4 @@
+import { A } from "@solidjs/router";
 import { tr } from "../../i18n";
 import { Show, For } from "solid-js";
 import { BOX, type Shape } from "../../draw/layout";
@@ -11,7 +12,8 @@ import {
   TikTokOutlined,
   ExportOutlined,
 } from "@ant-design/icons-svg";
-import { isUnavailable } from "../../model/domain";
+import { isUnavailable, shownStatus } from "../../model/domain";
+import { hasDebutAlbum } from "../../stores/debutsStore";
 import { sourceMeta } from "../../model/listingSources";
 import { SHOW_OFFICIAL_LINK } from "../../data/switches";
 import {
@@ -101,6 +103,8 @@ export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
   const officialUrl = () => meta().detailUrl(props.item.adoptId);
   const showOfficial = () =>
     meta().officialLink === "always" || SHOW_OFFICIAL_LINK;
+  const canAdopt = () =>
+    shownStatus(props.item, hasDebutAlbum(props.item.adoptId)) === "open";
   return (
     <div
       class={`border-t border-border bg-canvas pt-3 ${BOX[props.shape].barPad}`}
@@ -135,6 +139,14 @@ export function DetailToolbar(props: { item: AdoptListing; shape: Shape }) {
               <AntIcon icon={ExportOutlined} size={14} />
             </span>
           </a>
+        </Show>
+        <Show when={!showOfficial() && canAdopt()}>
+          <A href="/official/about" class="press-host">
+            <span class="press-face flex items-center gap-1.5 h-9 px-4 rounded-lg bg-accent text-white text-sm font-semibold">
+              {tr("detail.wantAdopt")}
+              <AntIcon icon={ExportOutlined} size={14} />
+            </span>
+          </A>
         </Show>
       </div>
     </div>

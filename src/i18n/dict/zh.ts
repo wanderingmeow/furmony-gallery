@@ -55,10 +55,10 @@ export const zh = {
     enhanceNote:
       "语义和图像搜索由 Embedding 模型驱动，把检索的文字和图片传到服务器，服务器零数据保留。",
     socialOnly: "只显示有主人账号的",
-    socialNote: (n: number) => `查得到主人账号的只有 ${n} 只，正在手动补充中…`,
+    socialNote: (n: number) => `查得到主人账号的只有 ${n} 只。`,
     socialMissing: "主人账号的资料没有加载成功，这个筛选暂时用不了。",
     debutOnly: "只显示有出场照的",
-    debutNote: (n: number) => `查得到出场照的只有 ${n} 只，正在手动补充中…`,
+    debutNote: (n: number) => `查得到出场照的只有 ${n} 只。`,
     starfireDebutNote: (n: number) => `星火工坊里有 ${n} 只设定带出场照。`,
     debutMissing: "出场照的资料没有加载成功，这个筛选暂时用不了。",
     onlyUnlocked: "只显示还没被锁定的设定",
@@ -102,6 +102,7 @@ export const zh = {
     adopted: "已领养",
     notFound: "未找到该设定",
     goOfficial: "前往官网",
+    wantAdopt: "我要领养",
     /** The clip of the suit's debut, which the studio posts on its own account. */
     playDebut: "播放出场视频",
     selectDebut: "选择出场视频",
@@ -119,6 +120,7 @@ export const zh = {
   },
 
   chrome: {
+    home: "首页",
     toTop: "回到顶部",
     stats: "数据统计",
   },
@@ -252,9 +254,9 @@ export const zh = {
 
   band: {
     copyright:
-      "所有图片与文字素材均源自 Furmony（furmony.com），版权归原作者所有；本页面仅作浏览展示，不用于商业用途。",
+      "所有图片与文字素材均源自 Furmony（furmony.com），版权归原作者所有；本页面仅作浏览展示。",
     copyrightStarfire:
-      "所有图片与文字素材均源自星火工坊（fur-starfire.com），版权归原作者所有；本页面仅作浏览展示，不用于商业用途。",
+      "所有图片与文字素材均源自星火工坊（fur-starfire.com），版权归原作者所有；本页面仅作浏览展示。",
     codeBefore: "代码以",
     license: "MIT 协议",
     codeAfter: "开源",

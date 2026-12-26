@@ -51,10 +51,10 @@ export const zh_tw: Dict = {
     enhanceNote:
       "語義與影像搜尋由 Embedding 模型驅動，會把搜尋的文字與圖片傳到伺服器，伺服器零資料保留。",
     socialOnly: "只顯示有主人帳號的",
-    socialNote: (n: number) => `查得到主人帳號的只有 ${n} 隻，正在手動補充中…`,
+    socialNote: (n: number) => `查得到主人帳號的只有 ${n} 隻。`,
     socialMissing: "主人帳號的資料沒有載入成功，這個篩選暫時用不了。",
     debutOnly: "只顯示有出場照的",
-    debutNote: (n: number) => `查得到出場照的只有 ${n} 隻，正在手動補充中…`,
+    debutNote: (n: number) => `查得到出場照的只有 ${n} 隻。`,
     starfireDebutNote: (n: number) => `星火工坊裡有 ${n} 隻設定帶出場照。`,
     debutMissing: "出場照的資料沒有載入成功，這個篩選暫時用不了。",
     onlyUnlocked: "只顯示還沒被鎖定的設定",
@@ -96,6 +96,7 @@ export const zh_tw: Dict = {
     adopted: "已領養",
     notFound: "找不到該設定",
     goOfficial: "前往官網",
+    wantAdopt: "我要領養",
     playDebut: "播放出場影片",
     selectDebut: "選擇出場影片",
     openPicture: "打開這張圖",
@@ -110,6 +111,7 @@ export const zh_tw: Dict = {
   },
 
   chrome: {
+    home: "首頁",
     toTop: "回到頂端",
     stats: "數據統計",
   },
@@ -237,9 +239,9 @@ export const zh_tw: Dict = {
 
   band: {
     copyright:
-      "所有圖片與文字素材均源自 Furmony（furmony.com），著作權屬於原作者；本頁面僅供瀏覽展示，不用於商業用途。",
+      "所有圖片與文字素材均源自 Furmony（furmony.com），著作權屬於原作者；本頁面僅供瀏覽展示。",
     copyrightStarfire:
-      "所有圖片與文字素材均源自星火工坊（fur-starfire.com），著作權屬於原作者；本頁面僅供瀏覽展示，不用於商業用途。",
+      "所有圖片與文字素材均源自星火工坊（fur-starfire.com），著作權屬於原作者；本頁面僅供瀏覽展示。",
     codeBefore: "程式碼以",
     license: "MIT 協議",
     codeAfter: "開源",

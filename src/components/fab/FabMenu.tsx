@@ -2,11 +2,13 @@
 // stops short of the far edge. It is portalled to <body>: the waterfall sits in a fixed layer, and a
 // second .glass inside that layer is clipped by it, so the blur would never paint.
 import {
+  createContext,
   createEffect,
   createSignal,
   on,
   onCleanup,
   Show,
+  useContext,
   type JSX,
 } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -27,6 +29,10 @@ const ON_EDGE: JSX.CSSProperties = {
   top: "50%",
   transform: `translate(calc(-50% + ${EDGE}px), calc(-50% - ${EDGE}px))`,
 };
+
+/** Lets a panel row close the menu it stands in, after the row has done its work. */
+const FabMenuClose = createContext<(() => void) | undefined>(undefined);
+export const useFabMenuClose = () => useContext(FabMenuClose);
 
 /** The box is the chrome and the height the screen allows; the panel inside owns the padding and the
  *  scrolling, so the content reaches the glass edge.
@@ -180,7 +186,9 @@ export function FabMenu(props: {
               "max-height": `${pos()!.room}px`,
             }}
           >
-            {props.children}
+            <FabMenuClose.Provider value={() => setOpen(false)}>
+              {props.children}
+            </FabMenuClose.Provider>
           </div>
         </Portal>
       </Show>

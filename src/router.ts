@@ -16,6 +16,8 @@ export const homePath = (): string => "/";
 
 export const statsPath = (): string => "/stats";
 
+export const officialHomePath = (): string => "/official";
+
 export const detailPath = (id: number): string => `/detail/${id}`;
 
 // The route patterns, for the `<Route>` elements. Those routes are no-ops: they keep the URL, deep

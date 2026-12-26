@@ -30,7 +30,7 @@ const SORT_GLYPH: Record<SortMode, IconDefinition> = {
   timeDesc: ClockCircleOutlined,
 };
 
-export function CornerActions() {
+export function CornerActions(props: { onStats?: () => void }) {
   // A search answer is ranked by the service, so the order is not the circle's to show: the face
   // gives way to the funnel, which is the other half of what the panel holds.
   const orderFace = () =>
@@ -65,7 +65,7 @@ export function CornerActions() {
           icon={() => EllipsisOutlined}
           panelClass="w-72"
         >
-          <SettingsPanel />
+          <SettingsPanel onStats={props.onStats} />
         </FabMenu>
       </div>
     </>
